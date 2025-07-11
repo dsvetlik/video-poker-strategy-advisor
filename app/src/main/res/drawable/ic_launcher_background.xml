@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Green felt casino table background -->
+    <path
+        android:fillColor="#0F7B0F"
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z" />
+    
+    <!-- Subtle pattern overlay -->
+    <group android:alpha="0.1">
+        <!-- Diamond pattern -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M27,27 L30,24 L33,27 L30,30 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M75,27 L78,24 L81,27 L78,30 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M27,75 L30,72 L33,75 L30,78 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M75,75 L78,72 L81,75 L78,78 Z" />
+    </group>
+</vector>

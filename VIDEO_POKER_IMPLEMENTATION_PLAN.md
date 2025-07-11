@@ -41,7 +41,7 @@ An Android application that uses image recognition to analyze video poker hands 
   └── utils/
   ```
 
-- [ ] Task 4: Create app launcher icons
+- [x] Task 4: Create app launcher icons
   - Create ic_launcher.png for all density folders (hdpi, mdpi, xhdpi, xxhdpi, xxxhdpi)
   - Create ic_launcher_round.png for all density folders
   - Update AndroidManifest.xml to reference the icons

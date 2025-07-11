@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-This is a Video Poker Strategy Advisor Android application currently in the planning phase. The project has a detailed implementation plan but no code has been written yet.
+This is a Video Poker Strategy Advisor Android application in early development. **Milestone 1 is complete** - project foundation, dependencies, structure, and launcher icons are implemented. Currently working on Milestone 2 (Camera Integration).
 
 ## Project Overview
 
@@ -19,14 +19,16 @@ An Android app that uses image recognition to analyze video poker hands from pho
 
 ## Development Commands
 
-The Android project has been created with all foundation files. To work with it:
+The Android project has been created with all foundation files and launcher icons. To work with it:
 
 ```bash
 # Import into Android Studio: File > Open > Select project directory
 # The project will automatically sync and download dependencies
 ```
 
-Once opened in Android Studio, common commands will be:
+**JAVA_HOME is configured** - Java 17 from Homebrew is set up permanently in ~/.zshrc
+
+Common commands:
 
 ```bash
 # Build the project
@@ -101,6 +103,19 @@ com.example.videopokeradviser/
 
 - I will handle installing the debug APK, once it builds hand it back over to me
 
+## Completed Tasks
+
+### Milestone 1: Project Foundation ✅ COMPLETE
+- [x] Task 1: ML Kit dependencies added to build.gradle
+- [x] Task 2: Camera permissions added to AndroidManifest.xml  
+- [x] Task 3: Package structure created
+- [x] Task 4: Launcher icons created (poker-themed Ace of Spades design)
+
+**Current Status**: Ready for Milestone 2 (Camera Integration)
+
 ## Claude Code Memories
 
 - Keep CLAUDE.md updated with any major changes or things that claude code needs to know
+- Launcher icons: Poker-themed design with Ace of Spades on green felt background
+- Icons generated for all densities (mdpi through xxxhdpi) with both regular and round variants
+- Project builds successfully with `./gradlew build`
