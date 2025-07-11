@@ -194,6 +194,14 @@ com.example.videopokeradviser/
   - Flexible design supporting different video poker machine layouts
   - Instructions overlay with dismiss functionality for better UX
   - Integrated card recognition for both captured and gallery images
+- [x] Task 17: Results display implemented
+  - ResultsFragment shows recognized cards with visual hold/discard indicators
+  - CardDisplayView custom component with card-specific hold/discard states
+  - Strategy recommendation display with optimal play instructions and reasoning
+  - Current hand evaluation and payout information
+  - Alternative strategies with EV comparison (collapsible section)
+  - Expected value display and detailed strategy explanations
+  - Navigation integration with CameraFragment for seamless card analysis workflow
 
 **Previous Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
 

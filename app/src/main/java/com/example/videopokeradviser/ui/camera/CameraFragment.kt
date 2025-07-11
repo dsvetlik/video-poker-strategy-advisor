@@ -20,7 +20,9 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.example.videopokeradviser.R
 import com.example.videopokeradviser.databinding.FragmentCameraBinding
+import com.example.videopokeradviser.model.Card
 import com.example.videopokeradviser.recognition.CardRecognitionService
+import com.example.videopokeradviser.ui.results.ResultsFragment
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -233,6 +235,12 @@ class CameraFragment : Fragment() {
         }
         
         Log.d(TAG, "Recognition stats - Success rate: ${String.format("%.1f", stats.successRate * 100)}%, Average confidence: ${String.format("%.2f", stats.averageConfidence)}")
+        
+        // Navigate to results screen
+        val cards = recognizedCards.mapNotNull { it.card }
+        if (cards.size == 5) {
+            navigateToResults(cards)
+        }
     }
     
     private fun handlePartialRecognitionSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>, errorMessage: String) {
@@ -339,6 +347,14 @@ class CameraFragment : Fragment() {
         ContextCompat.checkSelfPermission(
             requireContext(), it
         ) == PackageManager.PERMISSION_GRANTED
+    }
+    
+    private fun navigateToResults(cards: List<Card>) {
+        val resultsFragment = ResultsFragment.newInstance(cards)
+        parentFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, resultsFragment)
+            .addToBackStack("results")
+            .commit()
     }
     
     override fun onDestroyView() {

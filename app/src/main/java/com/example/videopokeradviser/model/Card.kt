@@ -1,9 +1,13 @@
 package com.example.videopokeradviser.model
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
+
+@Parcelize
 data class Card(
     val rank: Rank,
     val suit: Suit
-) {
+) : Parcelable {
     override fun toString(): String {
         return "${rank.symbol}${suit.symbol}"
     }
