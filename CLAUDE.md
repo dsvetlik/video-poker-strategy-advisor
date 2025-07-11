@@ -145,8 +145,14 @@ com.example.videopokeradviser/
   - Robust parsing of ranks (A, K, Q, J, 10-2) including text variants
   - Flexible suit parsing for symbols (♠, ♥, ♦, ♣) and text (Hearts, Spades, etc.)
   - Confidence scoring and best match selection for multiple recognition results
+- [x] Task 10: Image preprocessing implemented
+  - ImagePreprocessor class with contrast enhancement and grayscale conversion
+  - Three processing levels: Light, Medium, Aggressive for different lighting conditions
+  - Auto-detection of optimal processing level based on image brightness
+  - Integrated with CardDetector to preprocess individual card regions
+  - Sharpening and noise reduction capabilities for improved text recognition
 
-**Current Status**: Milestone 3 (Card Recognition Core) in progress. Task 9 (Text-to-card parser) complete.
+**Current Status**: Milestone 3 (Card Recognition Core) in progress. Task 10 (Image preprocessing) complete.
 
 **Implementation Notes**: 
 - Task 6 uses Android-native image processing with simple grid-based card detection

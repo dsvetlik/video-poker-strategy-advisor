@@ -8,10 +8,13 @@ import kotlin.math.abs
 data class DetectedCard(
     val boundingRect: Rect,
     val bitmap: Bitmap,
+    val preprocessedBitmap: Bitmap,
     val position: Int // 0-4 for left to right ordering
 )
 
 class CardDetector {
+    
+    private val imagePreprocessor = ImagePreprocessor()
     
     companion object {
         // Card aspect ratio (width:height) - playing cards are typically 2.5:3.5
@@ -78,8 +81,11 @@ class CardDetector {
                         adjustedHeight
                     )
                     
+                    // Apply preprocessing to improve text recognition
+                    val preprocessedBitmap = imagePreprocessor.preprocessCardImageAuto(cardBitmap)
+                    
                     val rect = Rect(adjustedX, adjustedY, adjustedX + adjustedWidth, adjustedY + adjustedHeight)
-                    detectedCards.add(DetectedCard(rect, cardBitmap, i))
+                    detectedCards.add(DetectedCard(rect, cardBitmap, preprocessedBitmap, i))
                 }
                 
             } catch (e: Exception) {

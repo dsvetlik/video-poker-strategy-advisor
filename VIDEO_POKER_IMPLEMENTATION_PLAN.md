@@ -88,7 +88,7 @@ An Android application that uses image recognition to analyze video poker hands 
   - Parse suits: ♠, ♥, ♦, ♣ (or text equivalents)
   - Handle variations in text representation
 
-- [ ] Task 10: Add image preprocessing
+- [x] Task 10: Add image preprocessing
   - Crop to card regions
   - Enhance contrast
   - Convert to grayscale if needed

@@ -154,7 +154,7 @@ class CameraFragment : Fragment() {
                     
                     // Process detected cards with ML Kit text recognition
                     if (detectedCards.isNotEmpty()) {
-                        val cardBitmaps = detectedCards.map { it.bitmap }
+                        val cardBitmaps = detectedCards.map { it.preprocessedBitmap }
                         textRecognizer.recognizeMultipleCards(cardBitmaps, object : TextRecognizer.MultipleCardCallback {
                             override fun onAllComplete(recognizedTexts: List<String>) {
                                 activity?.runOnUiThread {
