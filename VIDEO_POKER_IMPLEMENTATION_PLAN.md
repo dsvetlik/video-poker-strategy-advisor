@@ -75,7 +75,7 @@ An Android application that uses image recognition to analyze video poker hands 
   - Configure recognition options
   - Handle recognition callbacks
 
-- [ ] Task 8: Create Card data class
+- [x] Task 8: Create Card data class
   ```kotlin
   data class Card(
       val rank: Rank,  // A, K, Q, J, 10-2
@@ -83,7 +83,7 @@ An Android application that uses image recognition to analyze video poker hands 
   )
   ```
 
-- [ ] Task 9: Build text-to-card parser
+- [x] Task 9: Build text-to-card parser
   - Parse ranks: A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2
   - Parse suits: ♠, ♥, ♦, ♣ (or text equivalents)
   - Handle variations in text representation

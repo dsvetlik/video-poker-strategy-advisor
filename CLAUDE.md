@@ -135,8 +135,18 @@ com.example.videopokeradviser/
   - Proper callback handling for async recognition results
   - Integrated with CameraFragment for automatic text processing
   - Resource cleanup implemented in fragment lifecycle
+- [x] Task 8: Card data class created
+  - Card data class with rank and suit properties
+  - Rank enum with values 2-A and parsing utilities
+  - Suit enum with symbols (♠, ♥, ♦, ♣) and display names
+  - String parsing utilities for card creation from text
+- [x] Task 9: Text-to-card parser implemented
+  - CardParser class handles multiple text formats (standard, separated, word-based)
+  - Robust parsing of ranks (A, K, Q, J, 10-2) including text variants
+  - Flexible suit parsing for symbols (♠, ♥, ♦, ♣) and text (Hearts, Spades, etc.)
+  - Confidence scoring and best match selection for multiple recognition results
 
-**Current Status**: Milestone 3 (Card Recognition Core) in progress. Task 7 (ML Kit Text Recognition setup) complete.
+**Current Status**: Milestone 3 (Card Recognition Core) in progress. Task 9 (Text-to-card parser) complete.
 
 **Implementation Notes**: 
 - Task 6 uses Android-native image processing with simple grid-based card detection
