@@ -26,7 +26,8 @@ class RecommendationEngine(private val payoutTable: PayoutTable) {
             optimalHold = optimalHold,
             allCombinations = evaluatedCombinations,
             currentHand = currentHand,
-            originalCards = cards
+            originalCards = cards,
+            payoutTable = payoutTable
         )
     }
     

@@ -158,9 +158,9 @@ com.example.videopokeradviser/
   - Recognition statistics and confidence scoring for quality assessment
   - CameraFragment updated to use integrated service with comprehensive error handling
 
-**Current Status**: Milestone 4 (Strategy Engine) 🚧 IN PROGRESS.
+**Current Status**: Milestone 4 (Strategy Engine) ✅ COMPLETE.
 
-### Milestone 4: Strategy Engine 🚧 IN PROGRESS
+### Milestone 4: Strategy Engine ✅ COMPLETE
 - [x] Task 12: PokerHand evaluator created
   - HandRanking enum with rankings from High Card to Royal Flush
   - PokerHand data class with comparison logic and tiebreakers
@@ -179,6 +179,12 @@ com.example.videopokeradviser/
   - Enhanced StrategyRecommendation with detailed decision explanations
   - Probability-based EV calculations for pairs, flushes, straights, and all hand types
   - Intelligent reasoning generation for user education
+- [x] Task 15: Expected value calculator with detailed analytics implemented
+  - ExpectedValueCalculator with precise probability-based EV breakdowns for each hand type
+  - EVAnalyzer for comprehensive hand analysis with current vs optimal play comparison
+  - Detailed EV reports showing probability distributions and payout contributions
+  - StrategyEngine enhanced with async EV analysis and reporting capabilities
+  - Support for EV comparison across all 32 possible hold combinations
 
 **Previous Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
 

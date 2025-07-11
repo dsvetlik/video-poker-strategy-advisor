@@ -116,7 +116,7 @@ An Android application that uses image recognition to analyze video poker hands 
   - Determine optimal holds
   - Return hold/discard decisions
 
-- [ ] Task 15: Add expected value calculator
+- [x] Task 15: Add expected value calculator
   - Calculate EV for each possible play
   - Show potential payouts
   - Display optimal play EV

@@ -6,11 +6,32 @@ data class StrategyRecommendation(
     val optimalHold: HoldCombination,
     val allCombinations: List<HoldCombination>,
     val currentHand: PokerHand,
-    val originalCards: List<Card>
+    val originalCards: List<Card>,
+    val payoutTable: PayoutTable
 ) {
     
     val decision: HoldDiscardDecision by lazy {
         HoldDiscardDecision.fromHoldCombination(optimalHold, originalCards)
+    }
+    
+    private val evCalculator by lazy {
+        ExpectedValueCalculator(payoutTable)
+    }
+    
+    fun getDetailedEVForOptimal(): ExpectedValueCalculator.DetailedEV {
+        return evCalculator.calculateDetailedEV(originalCards, optimalHold.holdPositions)
+    }
+    
+    fun getDetailedEVForAllCombinations(): List<ExpectedValueCalculator.DetailedEV> {
+        return allCombinations.map { combination ->
+            evCalculator.calculateDetailedEV(originalCards, combination.holdPositions)
+        }
+    }
+    
+    fun getEVComparison(limit: Int = 5): List<ExpectedValueCalculator.DetailedEV> {
+        return getDetailedEVForAllCombinations()
+            .sortedByDescending { it.totalExpectedValue }
+            .take(limit)
     }
     
     fun getHoldMessage(): String {

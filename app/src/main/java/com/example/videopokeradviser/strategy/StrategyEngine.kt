@@ -7,11 +7,13 @@ import kotlinx.coroutines.withContext
 class StrategyEngine {
     private var currentPayoutTable: PayoutTable = PayoutTable.FULL_PAY_9_6
     private var jacksOrBetterStrategy: JacksOrBetterStrategy = JacksOrBetterStrategy(currentPayoutTable)
+    private var evAnalyzer: EVAnalyzer = EVAnalyzer(currentPayoutTable)
     
     fun setPayoutTable(payoutTable: PayoutTable) {
         if (payoutTable != currentPayoutTable) {
             currentPayoutTable = payoutTable
             jacksOrBetterStrategy = JacksOrBetterStrategy(payoutTable)
+            evAnalyzer = EVAnalyzer(payoutTable)
         }
     }
     
@@ -37,6 +39,33 @@ class StrategyEngine {
             expectedReturn = currentPayoutTable.getExpectedReturn(),
             cacheSize = jacksOrBetterStrategy.getCacheSize()
         )
+    }
+    
+    suspend fun getHandAnalysis(cards: List<Card>): EVAnalyzer.HandAnalysis {
+        return withContext(Dispatchers.Default) {
+            evAnalyzer.analyzeHand(cards)
+        }
+    }
+    
+    fun getHandAnalysisSync(cards: List<Card>): EVAnalyzer.HandAnalysis {
+        return evAnalyzer.analyzeHand(cards)
+    }
+    
+    suspend fun generateEVReport(cards: List<Card>): String {
+        return withContext(Dispatchers.Default) {
+            evAnalyzer.generateEVReport(cards)
+        }
+    }
+    
+    fun generateEVReportSync(cards: List<Card>): String {
+        return evAnalyzer.generateEVReport(cards)
+    }
+    
+    suspend fun calculateDetailedEV(cards: List<Card>, holdPositions: Set<Int>): ExpectedValueCalculator.DetailedEV {
+        return withContext(Dispatchers.Default) {
+            val calculator = ExpectedValueCalculator(currentPayoutTable)
+            calculator.calculateDetailedEV(cards, holdPositions)
+        }
     }
     
     companion object {
