@@ -55,15 +55,17 @@ An Android application that uses image recognition to analyze video poker hands 
   - Set up camera provider
   - Implement preview use case
 
-- [ ] Task 5: Add image capture functionality
+- [x] Task 5: Add image capture functionality
   - Implement capture button
   - Set up ImageCapture use case
   - Handle captured image
 
-- [ ] Task 6: Create viewfinder overlay with card position guides
-  - Draw 5 card position rectangles
-  - Add alignment guides
-  - Implement responsive scaling
+- [x] Task 6: Implement automatic card detection from captured images (MVP approach)
+  - Use Android-native grid-based detection for initial implementation
+  - Divide image into 5 card regions with proper aspect ratios
+  - Sort detected cards left-to-right for proper order
+  - Extract individual card regions for ML Kit processing
+  - Note: Sufficient for MVP, will upgrade to OpenCV for production accuracy
 
 ### Milestone 3: Card Recognition Core
 **Goal**: Build the ML Kit integration to recognize cards from images
@@ -91,10 +93,10 @@ An Android application that uses image recognition to analyze video poker hands 
   - Enhance contrast
   - Convert to grayscale if needed
 
-- [ ] Task 11: Implement card position detection
-  - Detect 5 card positions from image
-  - Extract individual card images
-  - Map recognized text to card positions
+- [ ] Task 11: Integrate card detection with ML Kit recognition
+  - Process detected card regions with ML Kit text recognizer
+  - Map recognized text to corresponding card positions
+  - Handle recognition errors and partial matches
 
 ### Milestone 4: Strategy Engine
 **Goal**: Implement video poker logic and optimal strategy calculations
@@ -182,6 +184,42 @@ An Android application that uses image recognition to analyze video poker hands 
   - Add variant-specific rules
   - Expand UI for variant selection
 
+### Milestone 8: Production-Grade Card Detection
+**Goal**: Upgrade to OpenCV for robust card detection in real casino environments
+
+**Prerequisites**: Complete end-to-end functionality (Milestones 1-7) and user testing
+
+- [ ] Task 26: Integrate OpenCV Android SDK
+  - Download and configure OpenCV 4.x for Android
+  - Update build configuration for OpenCV module
+  - Initialize OpenCV in application startup
+
+- [ ] Task 27: Implement advanced edge detection
+  - Replace grid-based detection with Canny edge detection
+  - Add Gaussian blur and adaptive thresholding for varying lighting
+  - Implement contour detection to find rectangular card shapes
+
+- [ ] Task 28: Add perspective correction
+  - Detect card corners using corner detection algorithms
+  - Apply perspective transformation for angled photos
+  - Handle rotation and skewed card orientations
+
+- [ ] Task 29: Robust card filtering and validation
+  - Enhanced aspect ratio validation using card geometry
+  - Size-based filtering relative to image dimensions
+  - Confidence scoring for detected card regions
+
+- [ ] Task 30: Fallback detection strategies
+  - Template matching for difficult lighting conditions
+  - Multi-scale detection for varying card sizes
+  - Combine multiple detection methods for reliability
+
+**Success Criteria for OpenCV Upgrade:**
+- 95%+ accuracy in varying casino lighting conditions
+- Handles tilted/rotated cards up to 30 degrees
+- Works with different video poker machine layouts
+- Robust performance with phone shake and angle variations
+
 ## Implementation Guidelines
 
 ### For AI Agents (Claude Code)
@@ -190,6 +228,7 @@ An Android application that uses image recognition to analyze video poker hands 
 3. **Documentation**: Add KDoc comments for public APIs
 4. **Code Style**: Follow Kotlin coding conventions
 5. **Error Handling**: Implement proper error handling for camera and recognition failures
+6. **OpenCV Strategy**: Complete Milestones 1-7 with current Android-native card detection first, then upgrade to OpenCV in Milestone 8 for production accuracy
 
 ### Key Technical Decisions
 1. **ML Kit over Cloud APIs**: Free, offline, and sufficient for text recognition

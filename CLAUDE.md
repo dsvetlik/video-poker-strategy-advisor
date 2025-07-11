@@ -111,14 +111,30 @@ com.example.videopokeradviser/
 - [x] Task 3: Package structure created
 - [x] Task 4: Launcher icons created (poker-themed Ace of Spades design)
 
-### Milestone 2: Camera Integration 🚧 IN PROGRESS
+### Milestone 2: Camera Integration ✅ COMPLETE
 - [x] Task 4: CameraX setup with preview implemented
   - CameraFragment created with camera provider setup
   - Preview use case bound to PreviewView
   - Runtime permission handling implemented
   - MainActivity integration complete
+- [x] Task 5: Image capture functionality added
+  - ImageCapture use case implemented in CameraFragment
+  - Capture button functionality working
+  - Images saved to external media directory with timestamp
+  - Error handling and user feedback via Toast messages
+- [x] Task 6: Automatic card detection implemented
+  - CardDetector class created with simple grid-based approach
+  - Detects 5 card regions from captured images
+  - Integrates with CameraFragment for automatic processing
+  - Provides foundation for ML Kit text recognition
 
-**Current Status**: Working on Milestone 2 (Camera Integration) - Task 5 next
+**Current Status**: Milestone 2 (Camera Integration) complete. Ready for Milestone 3 (Card Recognition Core).
+
+**Implementation Notes**: 
+- Task 6 uses Android-native image processing with simple grid-based card detection
+- Strategic approach: MVP first, then OpenCV upgrade for production accuracy
+- Current approach sufficient for end-to-end testing and user feedback
+- OpenCV upgrade planned for Milestone 8 after core functionality is complete
 
 ## Claude Code Memories
 

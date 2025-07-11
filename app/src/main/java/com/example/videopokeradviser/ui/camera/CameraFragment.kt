@@ -2,6 +2,8 @@ package com.example.videopokeradviser.ui.camera
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -14,6 +16,10 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.example.videopokeradviser.databinding.FragmentCameraBinding
+import com.example.videopokeradviser.recognition.CardDetector
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -24,6 +30,7 @@ class CameraFragment : Fragment() {
     
     private var imageCapture: ImageCapture? = null
     private lateinit var cameraExecutor: ExecutorService
+    private val cardDetector = CardDetector()
     
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -60,8 +67,7 @@ class CameraFragment : Fragment() {
         }
         
         binding.captureButton.setOnClickListener {
-            // TODO: Implement image capture in next task
-            Toast.makeText(requireContext(), "Capture functionality coming soon", Toast.LENGTH_SHORT).show()
+            captureImage()
         }
     }
     
@@ -97,6 +103,73 @@ class CameraFragment : Fragment() {
             }
             
         }, ContextCompat.getMainExecutor(requireContext()))
+    }
+    
+    private fun captureImage() {
+        val imageCapture = imageCapture ?: return
+        
+        val photoFile = File(
+            requireContext().externalMediaDirs.firstOrNull(),
+            SimpleDateFormat("yyyy-MM-dd-HH-mm-ss-SSS", Locale.US)
+                .format(System.currentTimeMillis()) + ".jpg"
+        )
+        
+        val outputOptions = ImageCapture.OutputFileOptions.Builder(photoFile).build()
+        
+        imageCapture.takePicture(
+            outputOptions,
+            ContextCompat.getMainExecutor(requireContext()),
+            object : ImageCapture.OnImageSavedCallback {
+                override fun onError(exception: ImageCaptureException) {
+                    Log.e(TAG, "Photo capture failed: ${exception.message}", exception)
+                    Toast.makeText(
+                        requireContext(),
+                        "Photo capture failed: ${exception.message}",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    val msg = "Photo capture succeeded: ${output.savedUri}"
+                    Toast.makeText(requireContext(), "Photo saved successfully", Toast.LENGTH_SHORT).show()
+                    Log.d(TAG, msg)
+                    
+                    // Process captured image with card detection
+                    processImageWithCardDetection(photoFile)
+                }
+            }
+        )
+    }
+    
+    private fun processImageWithCardDetection(imageFile: File) {
+        cameraExecutor.execute {
+            try {
+                // Load bitmap from file
+                val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath)
+                if (bitmap != null) {
+                    // Detect cards in the image
+                    val detectedCards = cardDetector.detectCards(bitmap)
+                    
+                    // Log results for now (will integrate with ML Kit in next milestone)
+                    activity?.runOnUiThread {
+                        val message = "Detected ${detectedCards.size} cards"
+                        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                        Log.d(TAG, "Card detection results: $message")
+                        
+                        detectedCards.forEachIndexed { index, card ->
+                            Log.d(TAG, "Card $index: bounds=${card.boundingRect}, size=${card.bitmap.width}x${card.bitmap.height}")
+                        }
+                    }
+                } else {
+                    Log.e(TAG, "Failed to decode captured image")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error processing image with card detection", e)
+                activity?.runOnUiThread {
+                    Toast.makeText(requireContext(), "Error processing image", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
     
     private fun allPermissionsGranted() = REQUIRED_PERMISSIONS.all {
