@@ -106,7 +106,7 @@ An Android application that uses image recognition to analyze video poker hands 
   - Create hand comparison logic
   - Support 5-card evaluation
 
-- [ ] Task 13: Implement Jacks or Better optimal strategy tables
+- [x] Task 13: Implement Jacks or Better optimal strategy tables
   - Define payout table
   - Implement strategy rules
   - Create decision matrix for all 32 hold combinations

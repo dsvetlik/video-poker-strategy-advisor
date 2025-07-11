@@ -167,6 +167,12 @@ com.example.videopokeradviser/
   - PokerHandEvaluator with comprehensive hand evaluation logic
   - Supports all standard poker hand types including special cases (wheel straight)
   - Proper tiebreaker handling for hand comparison
+- [x] Task 13: Jacks or Better strategy tables implemented
+  - PayoutTable with configurable payouts and common presets (9/6, 8/5, 7/5, 6/5)
+  - HoldCombination system for all 32 possible hold patterns
+  - JacksOrBetterStrategy with heuristic expected value calculations
+  - StrategyEngine with async support and caching for performance
+  - Support for both preset and custom payout tables
 
 **Previous Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
 
