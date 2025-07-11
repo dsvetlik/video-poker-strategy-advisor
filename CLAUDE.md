@@ -158,7 +158,17 @@ com.example.videopokeradviser/
   - Recognition statistics and confidence scoring for quality assessment
   - CameraFragment updated to use integrated service with comprehensive error handling
 
-**Current Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
+**Current Status**: Milestone 4 (Strategy Engine) 🚧 IN PROGRESS.
+
+### Milestone 4: Strategy Engine 🚧 IN PROGRESS
+- [x] Task 12: PokerHand evaluator created
+  - HandRanking enum with rankings from High Card to Royal Flush
+  - PokerHand data class with comparison logic and tiebreakers
+  - PokerHandEvaluator with comprehensive hand evaluation logic
+  - Supports all standard poker hand types including special cases (wheel straight)
+  - Proper tiebreaker handling for hand comparison
+
+**Previous Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
 
 **Implementation Notes**: 
 - Task 6 uses Android-native image processing with simple grid-based card detection
