@@ -26,22 +26,22 @@ The Android project has been created with all foundation files and launcher icon
 # The project will automatically sync and download dependencies
 ```
 
-**JAVA_HOME is configured** - Java 17 from Homebrew is set up permanently in ~/.zshrc
+**JAVA_HOME is configured** - Java 17 from Homebrew is set up permanently in ~/.zshrc, but bash tool sessions need explicit export
 
-Common commands:
+Common commands (prefix with JAVA_HOME export):
 
 ```bash
 # Build the project
-./gradlew build
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew build
 
 # Run tests
-./gradlew test
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew test
 
 # Install on connected device
-./gradlew installDebug
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew installDebug
 
 # Clean build
-./gradlew clean
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew clean
 ```
 
 ## Implementation Approach
@@ -111,11 +111,20 @@ com.example.videopokeradviser/
 - [x] Task 3: Package structure created
 - [x] Task 4: Launcher icons created (poker-themed Ace of Spades design)
 
-**Current Status**: Ready for Milestone 2 (Camera Integration)
+### Milestone 2: Camera Integration 🚧 IN PROGRESS
+- [x] Task 4: CameraX setup with preview implemented
+  - CameraFragment created with camera provider setup
+  - Preview use case bound to PreviewView
+  - Runtime permission handling implemented
+  - MainActivity integration complete
+
+**Current Status**: Working on Milestone 2 (Camera Integration) - Task 5 next
 
 ## Claude Code Memories
 
 - Keep CLAUDE.md updated with any major changes or things that claude code needs to know
 - Launcher icons: Poker-themed design with Ace of Spades on green felt background
 - Icons generated for all densities (mdpi through xxxhdpi) with both regular and round variants
-- Project builds successfully with `./gradlew build`
+- Project builds successfully with the JAVA_HOME export prefix
+- CameraFragment: Uses CameraX with runtime permissions, preview working correctly
+- MainActivity loads CameraFragment in fragment container

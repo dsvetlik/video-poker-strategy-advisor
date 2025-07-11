@@ -50,7 +50,7 @@ An Android application that uses image recognition to analyze video poker hands 
 ### Milestone 2: Camera Integration
 **Goal**: Implement camera functionality for capturing video poker screens
 
-- [ ] Task 4: Implement CameraX setup with preview
+- [x] Task 4: Implement CameraX setup with preview
   - Create CameraFragment
   - Set up camera provider
   - Implement preview use case
