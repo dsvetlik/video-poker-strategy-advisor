@@ -17,16 +17,16 @@ An Android application that uses image recognition to analyze video poker hands 
 ### Milestone 1: Project Foundation
 **Goal**: Set up the project with all necessary dependencies and structure
 
-- [ ] Task 1: Add ML Kit dependencies to build.gradle
+- [x] Task 1: Add ML Kit dependencies to build.gradle
   - Add ML Kit Text Recognition
   - Add CameraX dependencies
   - Configure minSdk and targetSdk appropriately
 
-- [ ] Task 2: Add camera permissions to AndroidManifest.xml
+- [x] Task 2: Add camera permissions to AndroidManifest.xml
   - CAMERA permission
   - Handle runtime permissions
 
-- [ ] Task 3: Create basic package structure
+- [x] Task 3: Create basic package structure
   ```
   com.example.videopokeradviser/
   ├── ui/
