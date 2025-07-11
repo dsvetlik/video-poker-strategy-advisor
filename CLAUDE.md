@@ -128,7 +128,15 @@ com.example.videopokeradviser/
   - Integrates with CameraFragment for automatic processing
   - Provides foundation for ML Kit text recognition
 
-**Current Status**: Milestone 2 (Camera Integration) complete. Ready for Milestone 3 (Card Recognition Core).
+### Milestone 3: Card Recognition Core 🚧 IN PROGRESS
+- [x] Task 7: ML Kit Text Recognition setup implemented
+  - TextRecognizer class created with ML Kit integration
+  - Supports single and multiple card text recognition
+  - Proper callback handling for async recognition results
+  - Integrated with CameraFragment for automatic text processing
+  - Resource cleanup implemented in fragment lifecycle
+
+**Current Status**: Milestone 3 (Card Recognition Core) in progress. Task 7 (ML Kit Text Recognition setup) complete.
 
 **Implementation Notes**: 
 - Task 6 uses Android-native image processing with simple grid-based card detection

@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.example.videopokeradviser.databinding.FragmentCameraBinding
 import com.example.videopokeradviser.recognition.CardDetector
+import com.example.videopokeradviser.recognition.TextRecognizer
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -31,6 +32,7 @@ class CameraFragment : Fragment() {
     private var imageCapture: ImageCapture? = null
     private lateinit var cameraExecutor: ExecutorService
     private val cardDetector = CardDetector()
+    private val textRecognizer = TextRecognizer()
     
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -150,14 +152,26 @@ class CameraFragment : Fragment() {
                     // Detect cards in the image
                     val detectedCards = cardDetector.detectCards(bitmap)
                     
-                    // Log results for now (will integrate with ML Kit in next milestone)
-                    activity?.runOnUiThread {
-                        val message = "Detected ${detectedCards.size} cards"
-                        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
-                        Log.d(TAG, "Card detection results: $message")
-                        
-                        detectedCards.forEachIndexed { index, card ->
-                            Log.d(TAG, "Card $index: bounds=${card.boundingRect}, size=${card.bitmap.width}x${card.bitmap.height}")
+                    // Process detected cards with ML Kit text recognition
+                    if (detectedCards.isNotEmpty()) {
+                        val cardBitmaps = detectedCards.map { it.bitmap }
+                        textRecognizer.recognizeMultipleCards(cardBitmaps, object : TextRecognizer.MultipleCardCallback {
+                            override fun onAllComplete(recognizedTexts: List<String>) {
+                                activity?.runOnUiThread {
+                                    val message = "Detected ${detectedCards.size} cards with text recognition"
+                                    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                                    Log.d(TAG, "Card detection and recognition results: $message")
+                                    
+                                    recognizedTexts.forEachIndexed { index, text ->
+                                        Log.d(TAG, "Card $index recognized text: '$text'")
+                                    }
+                                }
+                            }
+                        })
+                    } else {
+                        activity?.runOnUiThread {
+                            Toast.makeText(requireContext(), "No cards detected", Toast.LENGTH_SHORT).show()
+                            Log.d(TAG, "No cards detected in image")
                         }
                     }
                 } else {
@@ -181,6 +195,7 @@ class CameraFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+        textRecognizer.cleanup()
         cameraExecutor.shutdown()
     }
     

@@ -70,7 +70,7 @@ An Android application that uses image recognition to analyze video poker hands 
 ### Milestone 3: Card Recognition Core
 **Goal**: Build the ML Kit integration to recognize cards from images
 
-- [ ] Task 7: Implement ML Kit Text Recognition setup
+- [x] Task 7: Implement ML Kit Text Recognition setup
   - Initialize text recognizer
   - Configure recognition options
   - Handle recognition callbacks
