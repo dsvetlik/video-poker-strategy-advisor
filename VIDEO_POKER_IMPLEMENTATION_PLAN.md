@@ -93,7 +93,7 @@ An Android application that uses image recognition to analyze video poker hands 
   - Enhance contrast
   - Convert to grayscale if needed
 
-- [ ] Task 11: Integrate card detection with ML Kit recognition
+- [x] Task 11: Integrate card detection with ML Kit recognition
   - Process detected card regions with ML Kit text recognizer
   - Map recognized text to corresponding card positions
   - Handle recognition errors and partial matches

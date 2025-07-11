@@ -16,8 +16,7 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import com.example.videopokeradviser.databinding.FragmentCameraBinding
-import com.example.videopokeradviser.recognition.CardDetector
-import com.example.videopokeradviser.recognition.TextRecognizer
+import com.example.videopokeradviser.recognition.CardRecognitionService
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -31,8 +30,7 @@ class CameraFragment : Fragment() {
     
     private var imageCapture: ImageCapture? = null
     private lateinit var cameraExecutor: ExecutorService
-    private val cardDetector = CardDetector()
-    private val textRecognizer = TextRecognizer()
+    private val cardRecognitionService = CardRecognitionService()
     
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -149,41 +147,75 @@ class CameraFragment : Fragment() {
                 // Load bitmap from file
                 val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath)
                 if (bitmap != null) {
-                    // Detect cards in the image
-                    val detectedCards = cardDetector.detectCards(bitmap)
-                    
-                    // Process detected cards with ML Kit text recognition
-                    if (detectedCards.isNotEmpty()) {
-                        val cardBitmaps = detectedCards.map { it.preprocessedBitmap }
-                        textRecognizer.recognizeMultipleCards(cardBitmaps, object : TextRecognizer.MultipleCardCallback {
-                            override fun onAllComplete(recognizedTexts: List<String>) {
-                                activity?.runOnUiThread {
-                                    val message = "Detected ${detectedCards.size} cards with text recognition"
-                                    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
-                                    Log.d(TAG, "Card detection and recognition results: $message")
-                                    
-                                    recognizedTexts.forEachIndexed { index, text ->
-                                        Log.d(TAG, "Card $index recognized text: '$text'")
-                                    }
-                                }
+                    // Use integrated card recognition service
+                    cardRecognitionService.recognizeCardsFromImage(bitmap, object : CardRecognitionService.RecognitionCallback {
+                        override fun onSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>) {
+                            activity?.runOnUiThread {
+                                handleRecognitionSuccess(recognizedCards)
                             }
-                        })
-                    } else {
-                        activity?.runOnUiThread {
-                            Toast.makeText(requireContext(), "No cards detected", Toast.LENGTH_SHORT).show()
-                            Log.d(TAG, "No cards detected in image")
                         }
-                    }
+                        
+                        override fun onPartialSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>, errorMessage: String) {
+                            activity?.runOnUiThread {
+                                handlePartialRecognitionSuccess(recognizedCards, errorMessage)
+                            }
+                        }
+                        
+                        override fun onFailure(exception: Exception) {
+                            activity?.runOnUiThread {
+                                handleRecognitionFailure(exception)
+                            }
+                        }
+                    })
                 } else {
-                    Log.e(TAG, "Failed to decode captured image")
+                    activity?.runOnUiThread {
+                        Toast.makeText(requireContext(), "Failed to decode captured image", Toast.LENGTH_SHORT).show()
+                        Log.e(TAG, "Failed to decode captured image")
+                    }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error processing image with card detection", e)
+                Log.e(TAG, "Error processing image with card recognition", e)
                 activity?.runOnUiThread {
                     Toast.makeText(requireContext(), "Error processing image", Toast.LENGTH_SHORT).show()
                 }
             }
         }
+    }
+    
+    private fun handleRecognitionSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>) {
+        val stats = cardRecognitionService.getRecognitionStats(recognizedCards)
+        val successMessage = "Successfully recognized all ${stats.successfulCards} cards!"
+        
+        Toast.makeText(requireContext(), successMessage, Toast.LENGTH_SHORT).show()
+        Log.d(TAG, successMessage)
+        
+        recognizedCards.forEach { recognizedCard ->
+            val cardStr = recognizedCard.card?.toString() ?: "UNKNOWN"
+            val confidence = String.format("%.2f", recognizedCard.confidence)
+            Log.d(TAG, "Position ${recognizedCard.position}: $cardStr (confidence: $confidence, raw: '${recognizedCard.rawText}')")
+        }
+        
+        Log.d(TAG, "Recognition stats - Success rate: ${String.format("%.1f", stats.successRate * 100)}%, Average confidence: ${String.format("%.2f", stats.averageConfidence)}")
+    }
+    
+    private fun handlePartialRecognitionSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>, errorMessage: String) {
+        val stats = cardRecognitionService.getRecognitionStats(recognizedCards)
+        val partialMessage = "Recognized ${stats.successfulCards} of ${stats.totalCards} cards"
+        
+        Toast.makeText(requireContext(), partialMessage, Toast.LENGTH_LONG).show()
+        Log.w(TAG, "Partial recognition: $errorMessage")
+        
+        recognizedCards.forEach { recognizedCard ->
+            val cardStr = recognizedCard.card?.toString() ?: "FAILED"
+            val confidence = String.format("%.2f", recognizedCard.confidence)
+            Log.d(TAG, "Position ${recognizedCard.position}: $cardStr (confidence: $confidence, raw: '${recognizedCard.rawText}')")
+        }
+    }
+    
+    private fun handleRecognitionFailure(exception: Exception) {
+        val failureMessage = "Card recognition failed: ${exception.message}"
+        Toast.makeText(requireContext(), failureMessage, Toast.LENGTH_LONG).show()
+        Log.e(TAG, "Recognition failure", exception)
     }
     
     private fun allPermissionsGranted() = REQUIRED_PERMISSIONS.all {
@@ -195,7 +227,7 @@ class CameraFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
-        textRecognizer.cleanup()
+        cardRecognitionService.cleanup()
         cameraExecutor.shutdown()
     }
     

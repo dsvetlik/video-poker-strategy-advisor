@@ -151,8 +151,14 @@ com.example.videopokeradviser/
   - Auto-detection of optimal processing level based on image brightness
   - Integrated with CardDetector to preprocess individual card regions
   - Sharpening and noise reduction capabilities for improved text recognition
+- [x] Task 11: Card detection and ML Kit integration completed
+  - CardRecognitionService orchestrates full recognition pipeline
+  - Integrates CardDetector, ImagePreprocessor, TextRecognizer, and CardParser
+  - Handles success, partial success, and failure scenarios with detailed feedback
+  - Recognition statistics and confidence scoring for quality assessment
+  - CameraFragment updated to use integrated service with comprehensive error handling
 
-**Current Status**: Milestone 3 (Card Recognition Core) in progress. Task 10 (Image preprocessing) complete.
+**Current Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
 
 **Implementation Notes**: 
 - Task 6 uses Android-native image processing with simple grid-based card detection
