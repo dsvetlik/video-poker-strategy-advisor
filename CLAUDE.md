@@ -19,17 +19,14 @@ An Android app that uses image recognition to analyze video poker hands from pho
 
 ## Development Commands
 
-Since this is a new Android project, you'll need to create it first:
+The Android project has been created with all foundation files. To work with it:
 
 ```bash
-# Project setup (if not already created)
-# Use Android Studio: File > New > New Project > Empty Activity
-# Package name: com.example.videopokeradviser
-# Language: Kotlin
-# Minimum SDK: API 21
+# Import into Android Studio: File > Open > Select project directory
+# The project will automatically sync and download dependencies
 ```
 
-Once the project exists, common commands will be:
+Once opened in Android Studio, common commands will be:
 
 ```bash
 # Build the project
@@ -94,3 +91,16 @@ com.example.videopokeradviser/
 - Test card recognition with static images before camera integration
 - Unit test the strategy engine independently of UI
 - Verify expected value calculations against known optimal plays
+
+## Development Best Practices
+
+- Always build the project after making any changes
+- Always check off the finished tasks in the VIDEO_POKER_IMPLEMENTATION_PLAN.md
+
+## Deployment Notes
+
+- I will handle installing the debug APK, once it builds hand it back over to me
+
+## Claude Code Memories
+
+- Keep CLAUDE.md updated with any major changes or things that claude code needs to know

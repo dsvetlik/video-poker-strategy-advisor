@@ -1,4 +1,5 @@
-review # Video Poker Strategy Advisor - Implementation Plan
+review 
+# Video Poker Strategy Advisor - Implementation Plan
 
 ## Project Overview
 An Android application that uses image recognition to analyze video poker hands and provide optimal play recommendations. Users take a photo of their video poker screen, and the app identifies the cards and suggests which ones to hold for maximum expected value.
@@ -39,6 +40,12 @@ An Android application that uses image recognition to analyze video poker hands 
   ├── model/
   └── utils/
   ```
+
+- [ ] Task 4: Create app launcher icons
+  - Create ic_launcher.png for all density folders (hdpi, mdpi, xhdpi, xxhdpi, xxxhdpi)
+  - Create ic_launcher_round.png for all density folders
+  - Update AndroidManifest.xml to reference the icons
+  - Use poker/card-themed design for the app icon
 
 ### Milestone 2: Camera Integration
 **Goal**: Implement camera functionality for capturing video poker screens
