@@ -111,7 +111,7 @@ An Android application that uses image recognition to analyze video poker hands 
   - Implement strategy rules
   - Create decision matrix for all 32 hold combinations
 
-- [ ] Task 14: Build hold/discard recommendation engine
+- [x] Task 14: Build hold/discard recommendation engine
   - Calculate expected value for each hold combination
   - Determine optimal holds
   - Return hold/discard decisions

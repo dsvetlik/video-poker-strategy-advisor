@@ -1,10 +1,17 @@
 package com.example.videopokeradviser.strategy
 
+import com.example.videopokeradviser.model.Card
+
 data class StrategyRecommendation(
     val optimalHold: HoldCombination,
     val allCombinations: List<HoldCombination>,
-    val currentHand: PokerHand
+    val currentHand: PokerHand,
+    val originalCards: List<Card>
 ) {
+    
+    val decision: HoldDiscardDecision by lazy {
+        HoldDiscardDecision.fromHoldCombination(optimalHold, originalCards)
+    }
     
     fun getHoldMessage(): String {
         return when (optimalHold.holdPositions.size) {

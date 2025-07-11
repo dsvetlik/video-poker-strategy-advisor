@@ -173,6 +173,12 @@ com.example.videopokeradviser/
   - JacksOrBetterStrategy with heuristic expected value calculations
   - StrategyEngine with async support and caching for performance
   - Support for both preset and custom payout tables
+- [x] Task 14: Hold/discard recommendation engine implemented
+  - RecommendationEngine with accurate expected value calculations based on poker probabilities
+  - HoldDiscardDecision class for clear hold/discard instructions with reasoning
+  - Enhanced StrategyRecommendation with detailed decision explanations
+  - Probability-based EV calculations for pairs, flushes, straights, and all hand types
+  - Intelligent reasoning generation for user education
 
 **Previous Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
 
