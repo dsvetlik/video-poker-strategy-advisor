@@ -1,0 +1,96 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Status
+
+This is a Video Poker Strategy Advisor Android application currently in the planning phase. The project has a detailed implementation plan but no code has been written yet.
+
+## Project Overview
+
+An Android app that uses image recognition to analyze video poker hands from photos and provides optimal play recommendations. Users photograph their video poker screen, and the app identifies cards and suggests which to hold for maximum expected value.
+
+## Key Architecture Decisions
+
+- **ML Kit Text Recognition**: Use Google's on-device ML Kit (free, no API costs) for card recognition
+- **CameraX**: For camera integration (simpler than Camera2 API)
+- **MVVM Architecture**: With Repository pattern for clean separation of concerns
+- **Strategy Tables**: Hardcode optimal play strategies (well-documented, no need for dynamic calculation)
+
+## Development Commands
+
+Since this is a new Android project, you'll need to create it first:
+
+```bash
+# Project setup (if not already created)
+# Use Android Studio: File > New > New Project > Empty Activity
+# Package name: com.example.videopokeradviser
+# Language: Kotlin
+# Minimum SDK: API 21
+```
+
+Once the project exists, common commands will be:
+
+```bash
+# Build the project
+./gradlew build
+
+# Run tests
+./gradlew test
+
+# Install on connected device
+./gradlew installDebug
+
+# Clean build
+./gradlew clean
+```
+
+## Implementation Approach
+
+Follow the tasks in VIDEO_POKER_IMPLEMENTATION_PLAN.md sequentially. The 25 tasks are organized into 7 milestones:
+
+1. **Start with Milestone 1**: Project setup, dependencies, and structure
+2. **Test incrementally**: Each component should be tested before moving forward
+3. **Use static images first**: Test recognition accuracy before implementing live camera
+4. **Focus on Jacks or Better**: Implement this variant fully before adding others
+
+## Package Structure
+
+Create this structure when setting up the project:
+
+```
+com.example.videopokeradviser/
+├── ui/           # ViewModels, Fragments, Activities
+├── camera/       # CameraX integration
+├── recognition/  # ML Kit text recognition and card parsing
+├── strategy/     # Poker hand evaluation and optimal play logic
+├── model/        # Data classes (Card, Hand, etc.)
+└── utils/        # Helper functions
+```
+
+## Critical Implementation Notes
+
+1. **ML Kit Setup**: Add to app-level build.gradle:
+   ```kotlin
+   dependencies {
+       implementation 'com.google.mlkit:text-recognition:16.0.0'
+   }
+   ```
+
+2. **Card Recognition**: The parser must handle:
+   - Ranks: A, K, Q, J, 10, 9, 8, 7, 6, 5, 4, 3, 2
+   - Suits: ♠, ♥, ♦, ♣ (and text variants like "Hearts")
+
+3. **Camera Permissions**: Required in AndroidManifest.xml:
+   ```xml
+   <uses-permission android:name="android.permission.CAMERA" />
+   ```
+
+4. **Strategy Implementation**: Start with Jacks or Better using documented optimal play tables from sources like Wizard of Odds
+
+## Testing Approach
+
+- Create a test dataset of video poker screenshots early
+- Test card recognition with static images before camera integration
+- Unit test the strategy engine independently of UI
+- Verify expected value calculations against known optimal plays
