@@ -158,7 +158,7 @@ com.example.videopokeradviser/
   - Recognition statistics and confidence scoring for quality assessment
   - CameraFragment updated to use integrated service with comprehensive error handling
 
-**Current Status**: Milestone 4 (Strategy Engine) ✅ COMPLETE.
+**Current Status**: Milestone 5 (User Interface) 🚧 IN PROGRESS - Task 16 complete.
 
 ### Milestone 4: Strategy Engine ✅ COMPLETE
 - [x] Task 12: PokerHand evaluator created
@@ -185,6 +185,15 @@ com.example.videopokeradviser/
   - Detailed EV reports showing probability distributions and payout contributions
   - StrategyEngine enhanced with async EV analysis and reporting capabilities
   - Support for EV comparison across all 32 possible hold combinations
+
+### Milestone 5: User Interface 🚧 IN PROGRESS
+- [x] Task 16: Main camera screen implemented
+  - Enhanced camera preview with professional camera app layout
+  - Flash toggle functionality with torch control and visual feedback
+  - Gallery access for processing existing video poker photos
+  - Flexible design supporting different video poker machine layouts
+  - Instructions overlay with dismiss functionality for better UX
+  - Integrated card recognition for both captured and gallery images
 
 **Previous Status**: Milestone 3 (Card Recognition Core) ✅ COMPLETE.
 

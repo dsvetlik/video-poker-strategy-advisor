@@ -124,7 +124,7 @@ An Android application that uses image recognition to analyze video poker hands 
 ### Milestone 5: User Interface
 **Goal**: Create intuitive UI for camera capture and results display
 
-- [ ] Task 16: Create main camera screen
+- [x] Task 16: Create main camera screen
   - Camera preview with guides
   - Capture button
   - Flash toggle

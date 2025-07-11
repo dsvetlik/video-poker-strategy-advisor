@@ -1,10 +1,13 @@
 package com.example.videopokeradviser.ui.camera
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -15,6 +18,7 @@ import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import com.example.videopokeradviser.R
 import com.example.videopokeradviser.databinding.FragmentCameraBinding
 import com.example.videopokeradviser.recognition.CardRecognitionService
 import java.io.File
@@ -29,6 +33,8 @@ class CameraFragment : Fragment() {
     private val binding get() = _binding!!
     
     private var imageCapture: ImageCapture? = null
+    private var camera: Camera? = null
+    private var isFlashOn = false
     private lateinit var cameraExecutor: ExecutorService
     private val cardRecognitionService = CardRecognitionService()
     
@@ -43,6 +49,16 @@ class CameraFragment : Fragment() {
                 "Camera permission is required to use this feature",
                 Toast.LENGTH_SHORT
             ).show()
+        }
+    }
+    
+    private val galleryPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            result.data?.data?.let { uri ->
+                processImageFromGallery(uri)
+            }
         }
     }
     
@@ -66,8 +82,26 @@ class CameraFragment : Fragment() {
             requestPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
         
+        setupClickListeners()
+        updateFlashIcon()
+    }
+    
+    private fun setupClickListeners() {
         binding.captureButton.setOnClickListener {
             captureImage()
+        }
+        
+        binding.flashToggleButton.setOnClickListener {
+            toggleFlash()
+        }
+        
+        binding.galleryButton.setOnClickListener {
+            openGallery()
+        }
+        
+        // Optional: Hide instructions after first interaction
+        binding.instructionsText.setOnClickListener {
+            binding.instructionsText.visibility = View.GONE
         }
     }
     
@@ -89,7 +123,7 @@ class CameraFragment : Fragment() {
             
             try {
                 cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(
+                camera = cameraProvider.bindToLifecycle(
                     this, cameraSelector, preview, imageCapture
                 )
                 
@@ -133,6 +167,9 @@ class CameraFragment : Fragment() {
                     val msg = "Photo capture succeeded: ${output.savedUri}"
                     Toast.makeText(requireContext(), "Photo saved successfully", Toast.LENGTH_SHORT).show()
                     Log.d(TAG, msg)
+                    
+                    // Hide instructions when processing captured image
+                    binding.instructionsText.visibility = View.GONE
                     
                     // Process captured image with card detection
                     processImageWithCardDetection(photoFile)
@@ -216,6 +253,86 @@ class CameraFragment : Fragment() {
         val failureMessage = "Card recognition failed: ${exception.message}"
         Toast.makeText(requireContext(), failureMessage, Toast.LENGTH_LONG).show()
         Log.e(TAG, "Recognition failure", exception)
+    }
+    
+    private fun toggleFlash() {
+        camera?.let { cam ->
+            if (cam.cameraInfo.hasFlashUnit()) {
+                isFlashOn = !isFlashOn
+                cam.cameraControl.enableTorch(isFlashOn)
+                updateFlashIcon()
+                
+                val message = if (isFlashOn) "Flash ON" else "Flash OFF"
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(requireContext(), "Flash not available", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    
+    private fun updateFlashIcon() {
+        val flashIcon = if (isFlashOn) {
+            android.R.drawable.ic_menu_camera // TODO: Replace with proper flash on icon
+        } else {
+            android.R.drawable.ic_menu_camera // TODO: Replace with proper flash off icon
+        }
+        binding.flashToggleButton.setImageResource(flashIcon)
+        
+        // Update button alpha to indicate state
+        binding.flashToggleButton.alpha = if (isFlashOn) 1.0f else 0.6f
+    }
+    
+    private fun openGallery() {
+        val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+        intent.type = "image/*"
+        galleryPickerLauncher.launch(intent)
+    }
+    
+    private fun processImageFromGallery(uri: Uri) {
+        cameraExecutor.execute {
+            try {
+                val inputStream = requireContext().contentResolver.openInputStream(uri)
+                val bitmap = BitmapFactory.decodeStream(inputStream)
+                inputStream?.close()
+                
+                if (bitmap != null) {
+                    activity?.runOnUiThread {
+                        Toast.makeText(requireContext(), "Processing image from gallery...", Toast.LENGTH_SHORT).show()
+                        // Hide instructions when processing gallery image
+                        binding.instructionsText.visibility = View.GONE
+                    }
+                    
+                    cardRecognitionService.recognizeCardsFromImage(bitmap, object : CardRecognitionService.RecognitionCallback {
+                        override fun onSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>) {
+                            activity?.runOnUiThread {
+                                handleRecognitionSuccess(recognizedCards)
+                            }
+                        }
+                        
+                        override fun onPartialSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>, errorMessage: String) {
+                            activity?.runOnUiThread {
+                                handlePartialRecognitionSuccess(recognizedCards, errorMessage)
+                            }
+                        }
+                        
+                        override fun onFailure(exception: Exception) {
+                            activity?.runOnUiThread {
+                                handleRecognitionFailure(exception)
+                            }
+                        }
+                    })
+                } else {
+                    activity?.runOnUiThread {
+                        Toast.makeText(requireContext(), "Failed to load image from gallery", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error processing gallery image", e)
+                activity?.runOnUiThread {
+                    Toast.makeText(requireContext(), "Error processing gallery image", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
     
     private fun allPermissionsGranted() = REQUIRED_PERMISSIONS.all {
