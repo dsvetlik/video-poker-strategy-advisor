@@ -151,7 +151,7 @@ An Android application that uses image recognition to analyze video poker hands 
 - Tesseract sees "A" instead of "4" on clear 4♣ image
 - ML Kit sees "3" instead of "8" on clear 8♠ image  
 - Both engines return confidence 0 on many clear card images
-- Digital video poker fonts not compatible with document-trained OCR
+- Digital video poker fonts not compatible with document-traicomned OCR
 
 ### Milestone 3C: Multi-Engine OCR Solution 🚧 REVISED APPROACH
 **Goal**: Solve rank recognition failures through enhanced ML Kit + voting system
