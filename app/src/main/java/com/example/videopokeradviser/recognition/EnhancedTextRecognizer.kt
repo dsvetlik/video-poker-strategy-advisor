@@ -34,6 +34,9 @@ class EnhancedTextRecognizer {
     private val chineseRecognizer = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
     private val koreanRecognizer = TextRecognition.getClient(KoreanTextRecognizerOptions.Builder().build())
     
+    // Rank-specific preprocessor for improved card recognition
+    private val rankAreaPreprocessor = RankAreaPreprocessor()
+    
     // Engine reliability weights based on expected performance for card recognition
     private val engineWeights = mapOf(
         "latin" to 1.0f,     // Standard weight - designed for western text
@@ -89,6 +92,101 @@ class EnhancedTextRecognizer {
             } catch (e: Exception) {
                 Log.e(TAG, "Enhanced recognition failed", e)
                 callback.onFailure(e)
+            }
+        }
+    }
+    
+    /**
+     * Enhanced recognition with rank-area preprocessing for improved card rank detection.
+     * Uses Task 11G optimizations: crop-to-rank-area, character-specific strategies, 
+     * and video poker display optimizations.
+     */
+    fun recognizeCardRankWithVoting(bitmap: Bitmap, callback: EnhancedRecognitionCallback) {
+        Log.d(TAG, "Starting rank-optimized recognition with voting system")
+        
+        // Use coroutines for parallel processing
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                // First try with rank-area preprocessing
+                val rankOptimizedResults = recognizeWithRankPreprocessing(bitmap)
+                
+                if (rankOptimizedResults.isNotEmpty()) {
+                    val votingResult = performVoting(rankOptimizedResults)
+                    
+                    // If rank preprocessing gives good results, use it
+                    if (votingResult.agreementCount >= 2 || votingResult.confidence > 0.6f) {
+                        Log.d(TAG, "Rank preprocessing successful. Winner: '${votingResult.recognizedText}' " +
+                                "(${votingResult.agreementCount}/${votingResult.totalEngines} engines agreed)")
+                        callback.onSuccess(votingResult)
+                        return@launch
+                    }
+                }
+                
+                // Fallback to standard recognition if rank preprocessing doesn't give confident results
+                Log.d(TAG, "Rank preprocessing inconclusive, falling back to standard recognition")
+                val standardResults = recognizeWithAllEnginesParallel(bitmap)
+                val standardVotingResult = performVoting(standardResults)
+                
+                Log.d(TAG, "Standard voting complete. Winner: '${standardVotingResult.recognizedText}' " +
+                        "(${standardVotingResult.agreementCount}/${standardVotingResult.totalEngines} engines agreed)")
+                
+                callback.onSuccess(standardVotingResult)
+            } catch (e: Exception) {
+                Log.e(TAG, "Rank-optimized recognition failed", e)
+                callback.onFailure(e)
+            }
+        }
+    }
+    
+    /**
+     * Performs recognition using rank-area preprocessing variations.
+     */
+    private suspend fun recognizeWithRankPreprocessing(bitmap: Bitmap): List<RecognitionResult> {
+        return withContext(Dispatchers.IO) {
+            try {
+                Log.d(TAG, "Applying rank-area preprocessing...")
+                
+                // Generate rank-optimized variations
+                val rankVariations = rankAreaPreprocessor.preprocessForRankRecognition(bitmap)
+                Log.d(TAG, "Generated ${rankVariations.size} rank-optimized variations")
+                
+                // Test each variation with all engines and collect best results
+                val allResults = mutableListOf<RecognitionResult>()
+                
+                rankVariations.forEachIndexed { index, variation ->
+                    Log.d(TAG, "Testing variation $index (${variation.width}x${variation.height})")
+                    
+                    val deferredResults = listOf(
+                        async { recognizeWithEngine(variation, latinRecognizer, "latin_rank_$index") },
+                        async { recognizeWithEngine(variation, chineseRecognizer, "chinese_rank_$index") },
+                        async { recognizeWithEngine(variation, koreanRecognizer, "korean_rank_$index") }
+                    )
+                    
+                    val variationResults = deferredResults.awaitAll()
+                    allResults.addAll(variationResults)
+                    
+                    // Clean up variation bitmap if not the original
+                    if (variation != bitmap) {
+                        variation.recycle()
+                    }
+                }
+                
+                // Filter and return best results from each engine
+                val bestResults = mapOf(
+                    "latin" to allResults.filter { it.engine.startsWith("latin") }.maxByOrNull { it.weightedScore },
+                    "chinese" to allResults.filter { it.engine.startsWith("chinese") }.maxByOrNull { it.weightedScore },
+                    "korean" to allResults.filter { it.engine.startsWith("korean") }.maxByOrNull { it.weightedScore }
+                ).values.filterNotNull()
+                
+                Log.d(TAG, "Rank preprocessing complete. Best results from each engine:")
+                bestResults.forEach { result ->
+                    Log.d(TAG, "  ${result.engine}: '${result.text}' (conf: ${result.confidence}, weighted: ${result.weightedScore})")
+                }
+                
+                bestResults
+            } catch (e: Exception) {
+                Log.e(TAG, "Error in rank preprocessing", e)
+                emptyList()
             }
         }
     }

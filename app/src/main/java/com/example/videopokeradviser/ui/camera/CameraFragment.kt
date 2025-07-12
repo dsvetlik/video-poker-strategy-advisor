@@ -38,7 +38,7 @@ class CameraFragment : Fragment() {
     private var camera: Camera? = null
     private var isFlashOn = false
     private lateinit var cameraExecutor: ExecutorService
-    private val cardRecognitionService = CardRecognitionService()
+    private lateinit var cardRecognitionService: CardRecognitionService
     
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -77,6 +77,7 @@ class CameraFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         
         cameraExecutor = Executors.newSingleThreadExecutor()
+        cardRecognitionService = CardRecognitionService(requireContext())
         
         if (allPermissionsGranted()) {
             startCamera()

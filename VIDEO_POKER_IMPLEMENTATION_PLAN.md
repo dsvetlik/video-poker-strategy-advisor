@@ -1,5 +1,4 @@
-review 
-cla# Video Poker Strategy Advisor - Implementation Plan
+# Video Poker Strategy Advisor - Implementation Plan
 
 ## Project Overview
 An Android application that uses image recognition to analyze video poker hands and provide optimal play recommendations. Users take a photo of their video poker screen, and the app identifies the cards and suggests which ones to hold for maximum expected value.
@@ -178,11 +177,13 @@ An Android application that uses image recognition to analyze video poker hands 
   - ✅ Weighted results by confidence scores and engine reliability
   - ✅ Integrated with CardRecognitionService as primary fallback for Tesseract
 
-- [ ] Task 11G: Card-specific ML Kit optimization  
-  - Implement character-specific recognition strategies for card ranks
-  - Add crop-to-rank-area preprocessing (top-left 40% where ranks appear)
-  - Optimize scaling for digital card fonts (300-800px width sweet spot)
-  - Enhanced preprocessing specifically for video poker machine displays
+- [x] Task 11G: Card-specific ML Kit optimization ✅ COMPLETE
+  - ✅ Implemented character-specific recognition strategies for card ranks
+  - ✅ Added crop-to-rank-area preprocessing (top-left 40% where ranks appear)
+  - ✅ Optimized scaling for digital card fonts (300-800px width sweet spot)
+  - ✅ Enhanced preprocessing specifically for video poker machine displays
+  - ✅ Created RankAreaPreprocessor with multiple enhancement strategies
+  - ✅ Integrated rank-optimized recognition in EnhancedTextRecognizer
 
 - [ ] Task 11H: Cross-engine confidence validation
   - Implement voting confidence scoring that validates across engines
@@ -190,15 +191,22 @@ An Android application that uses image recognition to analyze video poker hands 
   - If engines disagree: weight by individual confidence + engine track record
   - Reject results that don't match expected card rank patterns
 
+- [ ] Task 11I: Enhanced suit detection accuracy
+  - Fix SuitDetector logic for better Clubs vs Spades distinction
+  - Improve shape analysis algorithms (pointed vs rounded tops)
+  - Enhanced color detection for red/black classification
+  - Add template matching for suit symbols as fallback
+  - Test with actual video poker card images to validate improvements
+
 ### Milestone 3D: Geometric Feature Detection 🆕 FALLBACK APPROACH  
 **Goal**: Font-independent rank recognition using shape analysis
 
-- [ ] Task 11H: Implement contour-based rank detection
+- [ ] Task 11J: Implement contour-based rank detection
   - Analyze geometric features: "4" has 3 enclosed regions, "A" has triangle
   - "8" has 2 circles, "3" has curved segments, etc.
   - Font-independent shape recognition
 
-- [ ] Task 11I: Enhanced confidence scoring
+- [ ] Task 11K: Enhanced confidence scoring with geometric analysis
   - Combine OCR confidence with geometric analysis
   - Cross-validate results between engines and shape detection
   - Reject results that don't match expected patterns

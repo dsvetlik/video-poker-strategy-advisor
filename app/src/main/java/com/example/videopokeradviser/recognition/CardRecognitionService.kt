@@ -124,9 +124,9 @@ class CardRecognitionService(private val context: Context) {
                     override fun onSuccess(recognizedText: String) {
                         Log.d(TAG, "Tesseract result for card $index: '$recognizedText'")
                         
-                        // If Tesseract returned empty or invalid result, try enhanced ML Kit voting fallback
-                        if (recognizedText.trim().isEmpty() || !isValidRankText(recognizedText)) {
-                            Log.w(TAG, "Tesseract failed for card $index (empty/invalid result), trying enhanced ML Kit voting fallback...")
+                        // If Tesseract returned empty, invalid, or uncertain result, try enhanced ML Kit voting fallback
+                        if (recognizedText.trim().isEmpty() || !isValidRankText(recognizedText) || shouldUseEnhancedVoting(recognizedText)) {
+                            Log.w(TAG, "Tesseract result uncertain for card $index ('$recognizedText'), trying enhanced ML Kit voting fallback...")
                             tryEnhancedMLKitFallbackForSingleCard(index, detectedCard, recognizedCards, detectedCards.size, callback)
                             return
                         }
@@ -185,6 +185,37 @@ class CardRecognitionService(private val context: Context) {
     }
     
     /**
+     * Determines if enhanced ML Kit voting should be used even when Tesseract succeeds.
+     * Uses heuristics to detect potentially incorrect Tesseract results.
+     */
+    private fun shouldUseEnhancedVoting(recognizedText: String): Boolean {
+        val cleanText = recognizedText.trim().uppercase()
+        
+        // Always validate single character results that are commonly confused
+        // Based on our testing: "A" vs "4" confusion is common
+        val commonlyConfusedRanks = setOf("A", "4", "8", "3", "6", "9") 
+        
+        if (cleanText in commonlyConfusedRanks) {
+            Log.d(TAG, "Text '$cleanText' is commonly confused rank - using enhanced voting for validation")
+            return true
+        }
+        
+        // Check for characters that might indicate OCR uncertainty
+        if (recognizedText.contains(Regex("[^AKQJ23456789T ]"))) {
+            Log.d(TAG, "Text contains non-card characters - using enhanced voting")
+            return true
+        }
+        
+        // For very short results (single char), be more cautious
+        if (cleanText.length == 1) {
+            Log.d(TAG, "Single character result '$cleanText' - using enhanced voting for validation")
+            return true
+        }
+        
+        return false
+    }
+    
+    /**
      * Tries enhanced ML Kit voting system for a single card when Tesseract fails.
      */
     private fun tryEnhancedMLKitFallbackForSingleCard(
@@ -196,7 +227,7 @@ class CardRecognitionService(private val context: Context) {
     ) {
         Log.d(TAG, "Trying enhanced ML Kit voting fallback for card $index...")
         
-        enhancedTextRecognizer.recognizeTextWithVoting(detectedCard.preprocessedBitmap, 
+        enhancedTextRecognizer.recognizeCardRankWithVoting(detectedCard.preprocessedBitmap, 
             object : EnhancedTextRecognizer.EnhancedRecognitionCallback {
                 override fun onSuccess(result: EnhancedTextRecognizer.VotingResult) {
                     Log.d(TAG, "Enhanced ML Kit voting result for card $index: '${result.recognizedText}' " +

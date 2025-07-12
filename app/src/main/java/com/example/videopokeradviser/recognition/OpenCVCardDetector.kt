@@ -51,9 +51,13 @@ class OpenCVCardDetector {
             val grayMat = Mat()
             Imgproc.cvtColor(originalMat, grayMat, Imgproc.COLOR_RGBA2GRAY)
             
-            // Apply threshold to find white regions (cards)
+            // Apply Gaussian blur to reduce noise (matches Python script)
+            val blurredMat = Mat()
+            Imgproc.GaussianBlur(grayMat, blurredMat, Size(5.0, 5.0), 0.0)
+            
+            // Apply adaptive threshold using Otsu method (matches Python script)
             val thresholdMat = Mat()
-            Imgproc.threshold(grayMat, thresholdMat, 200.0, 255.0, Imgproc.THRESH_BINARY)
+            Imgproc.threshold(blurredMat, thresholdMat, 0.0, 255.0, Imgproc.THRESH_BINARY + Imgproc.THRESH_OTSU)
             
             // Apply morphological operations to clean up
             val kernel = Imgproc.getStructuringElement(Imgproc.MORPH_RECT, Size(5.0, 5.0))

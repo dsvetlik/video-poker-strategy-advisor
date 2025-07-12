@@ -107,17 +107,38 @@ class TextRecognizer {
         try {
             Log.d(TAG, "Direct ML Kit recognition on ${bitmap.width}x${bitmap.height} image")
             
-            // Use moderate scaling for direct recognition
-            val scaleFactor = 4.0f
-            val scaledBitmap = Bitmap.createScaledBitmap(
-                bitmap,
-                (bitmap.width * scaleFactor).toInt(),
-                (bitmap.height * scaleFactor).toInt(),
-                true
-            )
-            Log.d(TAG, "Scaled image to ${scaledBitmap.width}x${scaledBitmap.height} for better text recognition")
+            // SAFE SCALING: Limit maximum dimensions to prevent OOM
+            val maxDimension = 2000 // Safe maximum for mobile devices
+            val currentMax = maxOf(bitmap.width, bitmap.height)
             
-            val image = InputImage.fromBitmap(scaledBitmap, 0)
+            val processedBitmap = if (currentMax > maxDimension) {
+                // Scale down if too large
+                val scaleFactor = maxDimension.toFloat() / currentMax
+                Log.d(TAG, "Image too large, scaling down by ${scaleFactor}x")
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scaleFactor).toInt(),
+                    (bitmap.height * scaleFactor).toInt(),
+                    true
+                )
+            } else if (currentMax < 300) {
+                // Scale up only if very small, with safety limits
+                val scaleFactor = minOf(2.0f, 600.0f / currentMax) // Max 2x scaling
+                Log.d(TAG, "Image small, scaling up by ${scaleFactor}x")
+                Bitmap.createScaledBitmap(
+                    bitmap,
+                    (bitmap.width * scaleFactor).toInt(),
+                    (bitmap.height * scaleFactor).toInt(),
+                    true
+                )
+            } else {
+                // Use original size
+                Log.d(TAG, "Using original image size")
+                bitmap
+            }
+            Log.d(TAG, "Processing image: ${processedBitmap.width}x${processedBitmap.height}")
+            
+            val image = InputImage.fromBitmap(processedBitmap, 0)
             
             recognizer.process(image)
                 .addOnSuccessListener { visionText ->
@@ -142,15 +163,19 @@ class TextRecognizer {
                         }
                         
                         // If we have empty or very short text, also try fallback
-                        // Clean up scaled bitmap
-                        scaledBitmap.recycle()
+                        // Clean up processed bitmap if we created a new one
+                        if (processedBitmap != bitmap) {
+                            processedBitmap.recycle()
+                        }
                         callback.onSuccess(recognizedText)
                     }
                 }
                 .addOnFailureListener { exception ->
                     Log.e(TAG, "ML Kit text recognition failed", exception)
-                    // Clean up scaled bitmap before failure callback
-                    scaledBitmap.recycle()
+                    // Clean up processed bitmap before failure callback
+                    if (processedBitmap != bitmap) {
+                        processedBitmap.recycle()
+                    }
                     callback.onFailure(exception)
                 }
         } catch (e: Exception) {
