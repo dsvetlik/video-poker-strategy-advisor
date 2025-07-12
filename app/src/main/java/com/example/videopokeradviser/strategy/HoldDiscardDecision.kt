@@ -98,7 +98,19 @@ data class HoldDiscardDecision(
                     } ?: "Hold three cards for drawing potential"
                 }
                 
-                4 -> "Hold four cards - likely drawing to flush or straight"
+                4 -> {
+                    val heldRanks = heldCards.map { it.rank }
+                    val heldSuits = heldCards.map { it.suit }
+                    val rankCounts = heldRanks.groupBy { it }.mapValues { it.value.size }
+                    
+                    when {
+                        rankCounts.values.contains(4) -> "Hold four of a kind"
+                        rankCounts.values.contains(3) -> "Hold three of a kind with kicker"
+                        rankCounts.values.contains(2) -> "Hold pair with kickers (usually suboptimal)"
+                        heldSuits.toSet().size == 1 -> "Hold four to flush"
+                        else -> "Hold four cards for drawing potential"
+                    }
+                }
                 
                 5 -> {
                     currentHand?.let { hand ->
