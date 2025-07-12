@@ -43,11 +43,11 @@ An Android application that uses image recognition to analyze video poker hands 
   - Configure minSdk and targetSdk appropriately
   - **Next**: Will add Tesseract dependencies in Milestone 3B
 
-- [x] Task 2: Add camera permissions to AndroidManifest.xml
+- [x] Task 2: Add camera permissions to AndroidManifest.xml ✅ COMPLETE
   - CAMERA permission
   - Handle runtime permissions
 
-- [x] Task 3: Create basic package structure
+- [x] Task 3: Create basic package structure ✅ COMPLETE
   ```
   com.example.videopokeradviser/
   ├── ui/
@@ -61,7 +61,7 @@ An Android application that uses image recognition to analyze video poker hands 
   └── utils/
   ```
 
-- [x] Task 4: Create app launcher icons
+- [x] Task 4: Create app launcher icons ✅ COMPLETE
   - Create ic_launcher.png for all density folders (hdpi, mdpi, xhdpi, xxhdpi, xxxhdpi)
   - Create ic_launcher_round.png for all density folders
   - Update AndroidManifest.xml to reference the icons
@@ -70,17 +70,17 @@ An Android application that uses image recognition to analyze video poker hands 
 ### Milestone 2: Camera Integration
 **Goal**: Implement camera functionality for capturing video poker screens
 
-- [x] Task 4: Implement CameraX setup with preview
+- [x] Task 4: Implement CameraX setup with preview ✅ COMPLETE
   - Create CameraFragment
   - Set up camera provider
   - Implement preview use case
 
-- [x] Task 5: Add image capture functionality
+- [x] Task 5: Add image capture functionality ✅ COMPLETE
   - Implement capture button
   - Set up ImageCapture use case
   - Handle captured image
 
-- [x] Task 6: Implement automatic card detection from captured images (MVP approach)
+- [x] Task 6: Implement automatic card detection from captured images (MVP approach) ✅ COMPLETE
   - Use Android-native grid-based detection for initial implementation
   - Divide image into 5 card regions with proper aspect ratios
   - Sort detected cards left-to-right for proper order
