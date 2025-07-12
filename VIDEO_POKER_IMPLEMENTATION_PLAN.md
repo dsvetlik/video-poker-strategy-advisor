@@ -214,22 +214,22 @@ An Android application that uses image recognition to analyze video poker hands 
 ### Milestone 4: Strategy Engine
 **Goal**: Implement video poker logic and optimal strategy calculations
 
-- [x] Task 12: Create PokerHand evaluator
+- [x] Task 12: Create PokerHand evaluator ✅ COMPLETE
   - Implement hand rankings (Royal Flush to High Card)
   - Create hand comparison logic
   - Support 5-card evaluation
 
-- [x] Task 13: Implement Jacks or Better optimal strategy tables
+- [x] Task 13: Implement Jacks or Better optimal strategy tables ✅ COMPLETE
   - Define payout table
   - Implement strategy rules
   - Create decision matrix for all 32 hold combinations
 
-- [x] Task 14: Build hold/discard recommendation engine
+- [x] Task 14: Build hold/discard recommendation engine ✅ COMPLETE
   - Calculate expected value for each hold combination
   - Determine optimal holds
   - Return hold/discard decisions
 
-- [x] Task 15: Add expected value calculator
+- [x] Task 15: Add expected value calculator ✅ COMPLETE
   - Calculate EV for each possible play
   - Show potential payouts
   - Display optimal play EV
@@ -237,7 +237,7 @@ An Android application that uses image recognition to analyze video poker hands 
 ### Milestone 5: User Interface
 **Goal**: Create intuitive UI for camera capture and results display
 
-- [x] Task 16: Create main camera screen
+- [x] Task 16: Create main camera screen ✅ COMPLETE
   - Camera preview with guides
   - Capture button
   - Flash toggle
