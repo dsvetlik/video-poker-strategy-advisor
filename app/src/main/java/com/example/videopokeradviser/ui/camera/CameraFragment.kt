@@ -181,11 +181,20 @@ class CameraFragment : Fragment() {
     }
     
     private fun processImageWithCardDetection(imageFile: File) {
+        // Show initial processing message
+        activity?.runOnUiThread {
+            Toast.makeText(requireContext(), "🔍 Processing image...", Toast.LENGTH_SHORT).show()
+        }
+        
         cameraExecutor.execute {
             try {
                 // Load bitmap from file
                 val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath)
                 if (bitmap != null) {
+                    activity?.runOnUiThread {
+                        Toast.makeText(requireContext(), "📷 Image loaded: ${bitmap.width}x${bitmap.height}", Toast.LENGTH_SHORT).show()
+                    }
+                    
                     // Use integrated card recognition service
                     cardRecognitionService.recognizeCardsFromImage(bitmap, object : CardRecognitionService.RecognitionCallback {
                         override fun onSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>) {
@@ -223,10 +232,14 @@ class CameraFragment : Fragment() {
     
     private fun handleRecognitionSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>) {
         val stats = cardRecognitionService.getRecognitionStats(recognizedCards)
-        val successMessage = "Successfully recognized all ${stats.successfulCards} cards!"
+        val successMessage = "🎉 All ${stats.successfulCards} cards recognized!"
         
         Toast.makeText(requireContext(), successMessage, Toast.LENGTH_SHORT).show()
         Log.d(TAG, successMessage)
+        
+        // Show debug info in toast for easier debugging
+        val cardsFound = recognizedCards.mapNotNull { it.card }.joinToString(", ")
+        Toast.makeText(requireContext(), "Cards: $cardsFound", Toast.LENGTH_LONG).show()
         
         recognizedCards.forEach { recognizedCard ->
             val cardStr = recognizedCard.card?.toString() ?: "UNKNOWN"
@@ -245,10 +258,21 @@ class CameraFragment : Fragment() {
     
     private fun handlePartialRecognitionSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>, errorMessage: String) {
         val stats = cardRecognitionService.getRecognitionStats(recognizedCards)
-        val partialMessage = "Recognized ${stats.successfulCards} of ${stats.totalCards} cards"
+        val partialMessage = "⚠️ Partial: ${stats.successfulCards}/${stats.totalCards} cards"
         
         Toast.makeText(requireContext(), partialMessage, Toast.LENGTH_LONG).show()
         Log.w(TAG, "Partial recognition: $errorMessage")
+        
+        // Show what was found and what failed for debugging
+        val successful = recognizedCards.filter { it.card != null }.map { it.card.toString() }
+        val failed = recognizedCards.filter { it.card == null }.map { "Pos${it.position}:'${it.rawText}'" }
+        
+        if (successful.isNotEmpty()) {
+            Toast.makeText(requireContext(), "Found: ${successful.joinToString()}", Toast.LENGTH_LONG).show()
+        }
+        if (failed.isNotEmpty()) {
+            Toast.makeText(requireContext(), "Failed: ${failed.joinToString()}", Toast.LENGTH_LONG).show()
+        }
         
         recognizedCards.forEach { recognizedCard ->
             val cardStr = recognizedCard.card?.toString() ?: "FAILED"
@@ -258,9 +282,12 @@ class CameraFragment : Fragment() {
     }
     
     private fun handleRecognitionFailure(exception: Exception) {
-        val failureMessage = "Card recognition failed: ${exception.message}"
+        val failureMessage = "💥 Recognition failed: ${exception.message}"
         Toast.makeText(requireContext(), failureMessage, Toast.LENGTH_LONG).show()
         Log.e(TAG, "Recognition failure", exception)
+        
+        // Show helpful debugging info
+        Toast.makeText(requireContext(), "Check logs for detailed debug info", Toast.LENGTH_SHORT).show()
     }
     
     private fun toggleFlash() {

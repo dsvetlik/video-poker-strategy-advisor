@@ -63,7 +63,8 @@ dependencies {
     // ML Kit Text Recognition
     implementation("com.google.mlkit:text-recognition:16.0.0")
     
-    // Basic image processing using Android SDK
+    // OpenCV 4.9.0 - Official Maven Central support (as of Dec 2023)
+    implementation("org.opencv:opencv:4.9.0")
     
     // Testing dependencies
     testImplementation("junit:junit:4.13.2")

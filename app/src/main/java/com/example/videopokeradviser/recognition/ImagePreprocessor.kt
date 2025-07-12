@@ -1,6 +1,7 @@
 package com.example.videopokeradviser.recognition
 
 import android.graphics.*
+import android.util.Log
 import kotlin.math.max
 import kotlin.math.min
 
@@ -42,8 +43,80 @@ class ImagePreprocessor {
     }
 
     fun preprocessCardImageAuto(bitmap: Bitmap): Bitmap {
+        // Check if this is a digital interface (like video poker machine)
+        if (isDigitalInterface(bitmap)) {
+            return preprocessDigitalInterface(bitmap)
+        }
+        
         val level = detectOptimalProcessingLevel(bitmap)
         return preprocessCardImage(bitmap, level)
+    }
+    
+    private fun isDigitalInterface(bitmap: Bitmap): Boolean {
+        // Digital interfaces typically have:
+        // 1. High contrast (bright cards on dark background)
+        // 2. Clean, uniform lighting
+        // 3. Distinct color separation
+        
+        val width = bitmap.width
+        val height = bitmap.height
+        val sampleSize = 100 // Sample every 100th pixel for performance
+        
+        var brightPixels = 0
+        var darkPixels = 0
+        var totalSampled = 0
+        
+        for (y in 0 until height step sampleSize) {
+            for (x in 0 until width step sampleSize) {
+                val pixel = bitmap.getPixel(x, y)
+                val brightness = (Color.red(pixel) + Color.green(pixel) + Color.blue(pixel)) / 3
+                
+                if (brightness > 200) brightPixels++
+                else if (brightness < 80) darkPixels++
+                totalSampled++
+            }
+        }
+        
+        // Digital interfaces have high contrast (lots of very bright and very dark pixels)
+        val contrastRatio = (brightPixels + darkPixels).toFloat() / totalSampled
+        return contrastRatio > 0.6f // 60% of pixels are either very bright or very dark
+    }
+    
+    private fun preprocessDigitalInterface(bitmap: Bitmap): Bitmap {
+        // Optimized processing for digital text recognition
+        Log.d("ImagePreprocessor", "Applying digital interface preprocessing for ML Kit...")
+        
+        // For ML Kit text recognition on digital poker cards, we need:
+        // 1. Strong contrast to make rank/suit text stand out from white background
+        // 2. Larger image for better text recognition
+        // 3. Enhanced edge definition for small text
+        
+        // Step 1: Scale up small card regions significantly for better ML Kit performance
+        val scaledBitmap = if (bitmap.width < 300 || bitmap.height < 300) {
+            val scaleFactor = kotlin.math.max(300f / bitmap.width, 300f / bitmap.height)
+            val newWidth = (bitmap.width * scaleFactor).toInt()
+            val newHeight = (bitmap.height * scaleFactor).toInt()
+            Log.d("ImagePreprocessor", "Scaling up from ${bitmap.width}x${bitmap.height} to ${newWidth}x${newHeight}")
+            Bitmap.createScaledBitmap(bitmap, newWidth, newHeight, true)
+        } else {
+            bitmap
+        }
+        
+        // Step 2: Enhanced contrast and brightness for better text recognition
+        val enhanced = enhanceContrast(scaledBitmap, 1.8f, 0f) // Strong contrast, no brightness boost
+        
+        // Step 3: Convert to grayscale to help ML Kit focus on text shapes
+        val grayscale = convertToGrayscale(enhanced)
+        
+        // Step 4: Light sharpening to enhance text edges
+        val result = sharpenImage(grayscale)
+        
+        // Clean up intermediate bitmaps
+        if (enhanced != scaledBitmap) enhanced.recycle()
+        if (grayscale != enhanced) grayscale.recycle()
+        
+        Log.d("ImagePreprocessor", "Digital preprocessing complete: ${result.width}x${result.height}")
+        return result
     }
 
     fun enhanceContrast(bitmap: Bitmap, contrast: Float = MEDIUM_CONTRAST, brightness: Float = MEDIUM_BRIGHTNESS): Bitmap {

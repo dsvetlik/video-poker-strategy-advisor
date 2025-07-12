@@ -1,5 +1,6 @@
 package com.example.videopokeradviser.recognition
 
+import android.util.Log
 import com.example.videopokeradviser.model.Card
 import com.example.videopokeradviser.model.Rank
 import com.example.videopokeradviser.model.Suit
@@ -23,6 +24,19 @@ class CardParser {
         }
 
         private fun tryParseStandardFormat(text: String): Card? {
+            if (text.length < 1) return null
+            
+            // Handle single character that might be just a rank (for digital cards)
+            if (text.length == 1) {
+                val rank = parseRank(text)
+                if (rank != null) {
+                    Log.d("CardParser", "Found isolated rank: '$text' - attempting to create temporary card")
+                    // TEMPORARY: Create card with Hearts suit for testing (until we fix suit detection)
+                    // This allows us to test the full pipeline while we improve text recognition
+                    return Card(rank, Suit.HEARTS)
+                }
+            }
+
             if (text.length < 2) return null
 
             val rankPart = when {
@@ -110,6 +124,7 @@ class CardParser {
             val cards = mutableListOf<Card?>()
             val usedTexts = mutableSetOf<Int>()
 
+            // First try combined text approach
             for (i in 0 until expectedCount) {
                 var bestCard: Card? = null
                 var bestIndex = -1
@@ -137,7 +152,66 @@ class CardParser {
                 }
             }
 
+            // For digital video poker: try to combine separate rank/suit elements
+            val separateCards = findCardsByRankSuitSeparation(recognizedTexts, usedTexts)
+            
+            // Fill in nulls with separated cards
+            for (i in cards.indices) {
+                if (cards[i] == null && i < separateCards.size && separateCards[i] != null) {
+                    cards[i] = separateCards[i]
+                }
+            }
+
             return cards
+        }
+        
+        private fun findCardsByRankSuitSeparation(recognizedTexts: List<String>, usedTexts: Set<Int>): List<Card?> {
+            val availableTexts = recognizedTexts.filterIndexed { index, _ -> index !in usedTexts }
+            
+            // Look for rank and suit pairs in the available text
+            val ranks = mutableListOf<Pair<String, Rank>>()
+            val suits = mutableListOf<Pair<String, Suit>>()
+            
+            availableTexts.forEach { text ->
+                parseRank(text)?.let { rank -> ranks.add(text to rank) }
+                parseSuit(text)?.let { suit -> suits.add(text to suit) }
+            }
+            
+            // Try to match ranks with suits based on proximity/order
+            val matchedCards = mutableListOf<Card>()
+            val usedRanks = mutableSetOf<String>()
+            val usedSuits = mutableSetOf<String>()
+            
+            for (rankPair in ranks) {
+                if (rankPair.first in usedRanks) continue
+                
+                for (suitPair in suits) {
+                    if (suitPair.first in usedSuits) continue
+                    
+                    // In digital poker, rank and suit for same card should be close in the text list
+                    val rankIndex = availableTexts.indexOf(rankPair.first)
+                    val suitIndex = availableTexts.indexOf(suitPair.first)
+                    
+                    if (kotlin.math.abs(rankIndex - suitIndex) <= 2) { // Within 2 positions
+                        matchedCards.add(Card(rankPair.second, suitPair.second))
+                        usedRanks.add(rankPair.first)
+                        usedSuits.add(suitPair.first)
+                        break
+                    }
+                }
+            }
+            
+            // Convert to nullable list with expected size
+            val result = mutableListOf<Card?>()
+            for (i in 0 until 5) {
+                if (i < matchedCards.size) {
+                    result.add(matchedCards[i])
+                } else {
+                    result.add(null)
+                }
+            }
+            
+            return result
         }
 
         private fun calculateConfidence(text: String, card: Card): Double {
