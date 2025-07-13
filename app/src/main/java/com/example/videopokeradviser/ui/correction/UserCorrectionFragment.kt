@@ -2,6 +2,7 @@ package com.example.videopokeradviser.ui.correction
 
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -102,6 +103,15 @@ class UserCorrectionFragment : Fragment() {
         suitAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
         binding.suitSpinner.adapter = suitAdapter
         
+        // Setup machine type spinner
+        val machineTypeAdapter = ArrayAdapter.createFromResource(
+            requireContext(),
+            R.array.machine_types,
+            android.R.layout.simple_spinner_item
+        )
+        machineTypeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        binding.machineTypeSpinner.adapter = machineTypeAdapter
+        
         // Pre-select current recognition if available
         recognizedRank?.let { rank ->
             val rankPosition = Rank.values().indexOf(rank)
@@ -112,6 +122,9 @@ class UserCorrectionFragment : Fragment() {
             val suitPosition = Suit.values().indexOf(suit)
             binding.suitSpinner.setSelection(suitPosition)
         }
+        
+        // Default machine type to "Unknown Machine" (first option)
+        binding.machineTypeSpinner.setSelection(0)
         
         // Show correction section by default if confidence is low
         if (confidence < 0.8f) {
@@ -127,8 +140,17 @@ class UserCorrectionFragment : Fragment() {
         // "Correct" button - recognition is accurate
         binding.correctButton.setOnClickListener {
             if (recognizedRank != null && recognizedSuit != null) {
+                // For positive examples, use the selected machine type if available
+                val selectedMachineTypePosition = binding.machineTypeSpinner.selectedItemPosition
+                val selectedMachineType = if (selectedMachineTypePosition >= 0) {
+                    getSelectedMachineType(selectedMachineTypePosition)
+                } else null
+                val selectedManufacturer = if (selectedMachineTypePosition >= 0) {
+                    getSelectedManufacturer(selectedMachineTypePosition)
+                } else null
+                
                 // Recognition was correct, still learn from this positive example
-                learnFromCorrection(recognizedRank!!, recognizedSuit!!, isPositiveExample = true)
+                learnFromCorrection(recognizedRank!!, recognizedSuit!!, selectedMachineType, selectedManufacturer, isPositiveExample = true)
             } else {
                 // Can't confirm without valid recognition
                 Toast.makeText(
@@ -169,11 +191,12 @@ class UserCorrectionFragment : Fragment() {
     private fun submitCorrection() {
         val selectedRankPosition = binding.rankSpinner.selectedItemPosition
         val selectedSuitPosition = binding.suitSpinner.selectedItemPosition
+        val selectedMachineTypePosition = binding.machineTypeSpinner.selectedItemPosition
         
-        if (selectedRankPosition < 0 || selectedSuitPosition < 0) {
+        if (selectedRankPosition < 0 || selectedSuitPosition < 0 || selectedMachineTypePosition < 0) {
             Toast.makeText(
                 requireContext(),
-                "Please select both rank and suit",
+                "Please select rank, suit, and machine type",
                 Toast.LENGTH_SHORT
             ).show()
             return
@@ -181,13 +204,17 @@ class UserCorrectionFragment : Fragment() {
         
         val correctRank = Rank.values()[selectedRankPosition]
         val correctSuit = Suit.values()[selectedSuitPosition]
+        val selectedMachineType = getSelectedMachineType(selectedMachineTypePosition)
+        val selectedManufacturer = getSelectedManufacturer(selectedMachineTypePosition)
         
-        learnFromCorrection(correctRank, correctSuit, isPositiveExample = false)
+        learnFromCorrection(correctRank, correctSuit, selectedMachineType, selectedManufacturer, isPositiveExample = false)
     }
     
     private fun learnFromCorrection(
         correctRank: Rank,
         correctSuit: Suit,
+        machineType: String? = null,
+        manufacturer: String? = null,
         isPositiveExample: Boolean
     ) {
         val cardBitmap = cardImage
@@ -200,15 +227,25 @@ class UserCorrectionFragment : Fragment() {
             return
         }
         
-        // Determine machine type (for now, use a default)
-        // TODO: In the future, detect machine type from image characteristics
-        val machineType = "unknown"
+        // Use user-selected machine type or fall back to detection
+        val finalMachineType = machineType ?: run {
+            val (detectedManufacturer, detectedMachineType) = learningRecognizer.suggestMachineType(cardBitmap)
+            Log.d("UserCorrection", "Brightness-based detection suggests: $detectedManufacturer, $detectedMachineType (used as fallback)")
+            detectedMachineType
+        }
+        
+        val finalManufacturer = manufacturer ?: run {
+            val (detectedManufacturer, _) = learningRecognizer.suggestMachineType(cardBitmap)
+            detectedManufacturer
+        }
         
         val success = learningRecognizer.learnFromCorrection(
             cardBitmap,
             correctRank,
             correctSuit,
-            machineType
+            finalMachineType,
+            manufacturer = finalManufacturer,
+            machineModel = finalMachineType // Using machine type as model for now
         )
         
         if (success) {
@@ -237,6 +274,24 @@ class UserCorrectionFragment : Fragment() {
                 "Error: Failed to learn from this correction",
                 Toast.LENGTH_SHORT
             ).show()
+        }
+    }
+    
+    private fun getSelectedMachineType(position: Int): String {
+        val machineTypeValues = resources.getStringArray(R.array.machine_type_values)
+        return if (position >= 0 && position < machineTypeValues.size) {
+            machineTypeValues[position]
+        } else {
+            "unknown"
+        }
+    }
+    
+    private fun getSelectedManufacturer(position: Int): String {
+        val manufacturerValues = resources.getStringArray(R.array.machine_manufacturers)
+        return if (position >= 0 && position < manufacturerValues.size) {
+            manufacturerValues[position]
+        } else {
+            "unknown"
         }
     }
     

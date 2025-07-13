@@ -175,17 +175,49 @@ UI Flow:
 
 ### Phase 2: Template Learning Intelligence (1-2 days)
 
-#### Step 1: Template Management System
-- **Template storage**: Save learned templates with metadata (machine type, date learned, accuracy score)
-- **Duplicate prevention**: Compare new templates against existing ones to avoid redundancy
-- **Quality assessment**: Validate templates against multiple test images before permanent storage
-- **Template organization**: Group by machine manufacturer and specific machine model
+#### Step 1: Template Management System ✅ COMPLETED
+- ✅ **Template storage**: Save learned templates with metadata (machine type, date learned, accuracy score)
+- ✅ **Duplicate prevention**: Compare new templates against existing ones to avoid redundancy
+- ✅ **Quality assessment**: Validate templates against multiple test images before permanent storage
+- ✅ **Template organization**: Group by machine manufacturer and specific machine model
 
-#### Step 2: Learning Algorithm Optimization
-- **Confidence thresholds**: Smart triggering of user correction based on template match scores
-- **Template weighting**: Prefer recently learned, higher-quality templates
-- **Machine type detection**: Attempt to identify machine manufacturer from visual characteristics
-- **Learning validation**: Test new templates against known cards before accepting
+**IMPLEMENTATION NOTES:**
+- ✅ **TemplateMetadata** data class with comprehensive tracking (machine type, manufacturer, quality, usage count, accuracy score, JSON serialization)
+- ✅ **Duplicate Prevention**: 95% similarity threshold using OpenCV normalized cross-correlation
+- ✅ **Quality Assessment**: Automated scoring based on contrast/brightness analysis (high/medium/low categories)
+- ✅ **Conservative Machine Detection**: Defaults to "unknown" machine type (brightness detection disabled as too unreliable)
+- ✅ **Hierarchical Organization**: manufacturer → machine type → card type structure with learning progress tracking
+- ✅ **Smart Learning**: Only prompts corrections when confidence < 80%, prevents template library bloat
+
+#### Step 2: Learning Algorithm Optimization ✅ COMPLETED
+- ✅ **Confidence thresholds**: Smart triggering of user correction based on template match scores
+- ✅ **Template weighting**: Prefer recently learned, higher-quality templates
+- ✅ **Machine type detection**: Attempt to identify machine manufacturer from visual characteristics
+- ✅ **Learning validation**: Test new templates against known cards before accepting
+
+**IMPLEMENTATION NOTES:**
+- ✅ **Smart Confidence Thresholds**: Intelligent user correction triggering based on confidence patterns and ambiguity detection (multiple close matches)
+- ✅ **Advanced Template Weighting**: Multi-factor weighting system combining quality (1.1x), recency (1.05x), usage (1.02x), and accuracy scoring
+- ✅ **Enhanced Machine Detection**: Improved manufacturer detection using brightness, contrast, and visual characteristics for IGT, Aristocrat, WMS, Bally
+- ✅ **Learning Validation System**: Template quality validation and consistency checks against bootstrap and existing machine templates
+- ✅ **Adaptive Thresholds**: Confidence thresholds adjust based on template library maturity and accuracy
+- ✅ **Smart Learning Recommendations**: Identifies priority cards for learning (commonly confused ranks/suits)
+
+#### Phase 2 Enhancement: User Experience Improvements ✅ COMPLETED
+- ✅ **Machine Type Selection UI**: Added comprehensive machine type dropdown to UserCorrectionFragment with IGT, Aristocrat, WMS, Bally, Scientific Games, Everi, and Other options
+- ✅ **Per-Card Correction System**: Visual confidence indicators and fix buttons on individual cards
+- ✅ **Smart Fix Buttons**: Appear only on cards with confidence <70% for targeted corrections
+- ✅ **Confidence-Based Visual States**: Green checkmarks (80%+), orange warnings (60-80%), red fix buttons (<60%)
+- ✅ **Non-Intrusive Design**: Confidence indicators hide during hold/discard selection
+- ✅ **Direct Navigation**: Each fix button navigates to correction for that specific card
+
+**USER EXPERIENCE FLOW:**
+```
+[🃏 A♠] [🃏 ?♣] [🃏 K♥] [🃏 ?♠] [🃏 Q♦]
+  ✓      Fix     ✓      Fix     ✓
+ 95%     45%    88%     52%    91%
+```
+Users see exactly which cards need help and can fix them individually without forced correction workflows.
 
 ### Phase 3: Architecture Cleanup (1 day)
 

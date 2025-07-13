@@ -77,4 +77,57 @@
         android:layout_marginBottom="-8dp"
         android:visibility="gone" />
 
+    <!-- Confidence Indicator -->
+    <LinearLayout
+        android:id="@+id/confidenceContainer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:layout_marginBottom="-12dp"
+        android:visibility="gone">
+
+        <!-- Confidence Badge -->
+        <TextView
+            android:id="@+id/confidenceBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/confidence_badge_background"
+            android:text="95%"
+            android:textColor="@color/white"
+            android:textSize="8sp"
+            android:textStyle="bold"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="1dp"
+            android:layout_marginBottom="2dp" />
+
+        <!-- Fix Button (shown for low confidence) -->
+        <Button
+            android:id="@+id/fixButton"
+            android:layout_width="wrap_content"
+            android:layout_height="20dp"
+            android:text="Fix"
+            android:textSize="8sp"
+            android:textStyle="bold"
+            android:textColor="@color/white"
+            android:background="@drawable/fix_button_background"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="1dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+    <!-- Confidence Status Icon -->
+    <ImageView
+        android:id="@+id/confidenceIcon"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
+        android:layout_gravity="top|end"
+        android:layout_margin="2dp"
+        android:src="@drawable/ic_check_circle"
+        android:visibility="gone" />
+
 </FrameLayout>

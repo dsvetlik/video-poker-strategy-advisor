@@ -12,6 +12,7 @@
     <string name="correction_selection_title">What card is this really?</string>
     <string name="correction_rank_label">Rank:</string>
     <string name="correction_suit_label">Suit:</string>
+    <string name="correction_machine_label">Machine Type:</string>
     <string name="correction_submit_button">Submit Correction</string>
     <string name="correction_skip_button">Skip</string>
     <string name="correction_cancel_button">Cancel</string>

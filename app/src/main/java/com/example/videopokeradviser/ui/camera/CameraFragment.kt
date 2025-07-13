@@ -252,8 +252,9 @@ class CameraFragment : Fragment() {
         
         // Navigate to results screen
         val cards = recognizedCards.mapNotNull { it.card }
+        val confidences = recognizedCards.map { it.confidence }
         if (cards.size == 5) {
-            navigateToResults(cards)
+            navigateToResults(cards, confidences)
         }
     }
     
@@ -377,8 +378,8 @@ class CameraFragment : Fragment() {
         ) == PackageManager.PERMISSION_GRANTED
     }
     
-    private fun navigateToResults(cards: List<Card>) {
-        val resultsFragment = ResultsFragment.newInstance(cards)
+    private fun navigateToResults(cards: List<Card>, confidences: List<Float> = emptyList()) {
+        val resultsFragment = ResultsFragment.newInstance(cards, confidences)
         parentFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, resultsFragment)
             .addToBackStack("results")

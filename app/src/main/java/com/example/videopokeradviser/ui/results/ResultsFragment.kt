@@ -22,6 +22,7 @@ class ResultsFragment : Fragment() {
     private val binding get() = _binding!!
     
     private var recognizedCards: List<CardRecognitionService.RecognizedCard> = emptyList()
+    private var cardConfidences: List<Float> = emptyList()
     private var strategyRecommendation: StrategyRecommendation? = null
     private val cardDisplayViews = mutableListOf<CardDisplayView>()
     private var showingAlternatives = false
@@ -44,8 +45,10 @@ class ResultsFragment : Fragment() {
         // Get arguments passed from CameraFragment
         arguments?.let { args ->
             val cards = args.getParcelableArrayList<Card>("recognized_cards")
+            val confidences = args.getFloatArray("card_confidences")?.toList() ?: emptyList()
             if (cards != null) {
-                displayRecognizedCards(cards)
+                cardConfidences = confidences
+                displayRecognizedCards(cards, confidences)
                 calculateAndDisplayStrategy(cards)
                 showLearningHelpIfNeeded()
             }
@@ -63,11 +66,11 @@ class ResultsFragment : Fragment() {
         }
         
         binding.helpLearnButton.setOnClickListener {
-            navigateToCardCorrection()
+            navigateToGeneralCardCorrection()
         }
     }
 
-    private fun displayRecognizedCards(cards: List<Card>) {
+    private fun displayRecognizedCards(cards: List<Card>, confidences: List<Float> = emptyList()) {
         // Clear existing views
         binding.cardsContainer.removeAllViews()
         cardDisplayViews.clear()
@@ -75,7 +78,12 @@ class ResultsFragment : Fragment() {
         // Create card display views
         cards.forEachIndexed { index, card ->
             val cardView = CardDisplayView(requireContext())
-            cardView.setCard(card)
+            val confidence = confidences.getOrNull(index) ?: 1.0f
+            
+            cardView.setCardWithConfidence(card, confidence, index)
+            cardView.setOnFixButtonClickListener { cardIndex ->
+                navigateToCardCorrection(cardIndex)
+            }
             
             val layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -182,27 +190,37 @@ class ResultsFragment : Fragment() {
     }
     
     private fun showLearningHelpIfNeeded() {
-        // For now, show the learning help for demonstration
-        // In the future, this would check actual recognition confidence
-        val shouldShowHelp = recognizedCards.any { it.confidence < 0.8f }
+        // Show general learning help if any card has low confidence
+        val shouldShowHelp = cardConfidences.any { it < 0.7f }
         
         if (shouldShowHelp) {
             binding.learningHelpCard.visibility = View.VISIBLE
+            
+            // Update help text to be more specific
+            val lowConfidenceCount = cardConfidences.count { it < 0.7f }
+            val helpText = if (lowConfidenceCount == 1) {
+                "I'm unsure about 1 card. Tap the 'Fix' button below it to help me learn!"
+            } else {
+                "I'm unsure about $lowConfidenceCount cards. Tap the 'Fix' buttons below them to help me learn!"
+            }
+            // Note: You may need to add a help text view to the layout or update existing text
         } else {
             binding.learningHelpCard.visibility = View.GONE
         }
     }
     
-    private fun navigateToCardCorrection() {
-        // For this demo, we'll show correction for the first card
-        // In a full implementation, this would allow selecting which card to correct
-        val firstCard = recognizedCards.firstOrNull()
-        if (firstCard != null && firstCard.card != null) {
+    private fun navigateToCardCorrection(cardIndex: Int = 0) {
+        // Navigate to correction for specific card
+        val cards = arguments?.getParcelableArrayList<Card>("recognized_cards")
+        val card = cards?.getOrNull(cardIndex)
+        val confidence = cardConfidences.getOrNull(cardIndex) ?: 0f
+        
+        if (card != null) {
             val correctionFragment = UserCorrectionFragment.newInstance(
-                recognizedRank = firstCard.card.rank.name,
-                recognizedSuit = firstCard.card.suit.name,
-                confidence = firstCard.confidence,
-                cardIndex = 0
+                recognizedRank = card.rank.name,
+                recognizedSuit = card.suit.name,
+                confidence = confidence,
+                cardIndex = cardIndex
             )
             
             parentFragmentManager.beginTransaction()
@@ -211,6 +229,14 @@ class ResultsFragment : Fragment() {
                 .commit()
         }
     }
+    
+    // Keep the old method for the general help button
+    private fun navigateToGeneralCardCorrection() {
+        // Find the first card with low confidence
+        val lowConfidenceIndex = cardConfidences.indexOfFirst { it < 0.7f }
+        val indexToCorrect = if (lowConfidenceIndex >= 0) lowConfidenceIndex else 0
+        navigateToCardCorrection(indexToCorrect)
+    }
 
     override fun onDestroyView() {
         super.onDestroyView()
@@ -218,10 +244,11 @@ class ResultsFragment : Fragment() {
     }
 
     companion object {
-        fun newInstance(recognizedCards: List<Card>): ResultsFragment {
+        fun newInstance(recognizedCards: List<Card>, confidences: List<Float> = emptyList()): ResultsFragment {
             val fragment = ResultsFragment()
             val args = Bundle().apply {
                 putParcelableArrayList("recognized_cards", ArrayList(recognizedCards))
+                putFloatArray("card_confidences", confidences.toFloatArray())
             }
             fragment.arguments = args
             return fragment

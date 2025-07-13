@@ -14,4 +14,14 @@
     <color name="text_secondary">#FFAAAAAA</color>
     <color name="primary_orange">#FFFF6B35</color>
     <color name="success_green">#FF4CAF50</color>
+    
+    <!-- Confidence Indicator Colors -->
+    <color name="confidence_badge_background">#FF666666</color>
+    <color name="confidence_badge_border">#FF444444</color>
+    <color name="warning_red">#FFFF5722</color>
+    <color name="warning_red_dark">#FFFF3D00</color>
+    <color name="warning_orange">#FFFF9800</color>
+    <color name="confidence_high">#FF4CAF50</color>
+    <color name="confidence_medium">#FFFF9800</color>
+    <color name="confidence_low">#FFFF5722</color>
 </resources>

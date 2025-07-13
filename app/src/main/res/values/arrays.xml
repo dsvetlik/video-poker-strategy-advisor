@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Machine type options for user correction -->
+    <string-array name="machine_types">
+        <item>Unknown Machine</item>
+        <item>IGT Video Poker</item>
+        <item>Aristocrat Video Poker</item>
+        <item>WMS Gaming</item>
+        <item>Bally Technologies</item>
+        <item>Scientific Games</item>
+        <item>Everi Holdings</item>
+        <item>Other Machine Type</item>
+    </string-array>
+    
+    <!-- Machine type values (used internally) -->
+    <string-array name="machine_type_values">
+        <item>unknown</item>
+        <item>IGT-VideoPoker</item>
+        <item>Aristocrat-VideoPoker</item>
+        <item>WMS-VideoPoker</item>
+        <item>Bally-VideoPoker</item>
+        <item>ScientificGames-VideoPoker</item>
+        <item>Everi-VideoPoker</item>
+        <item>Other-VideoPoker</item>
+    </string-array>
+    
+    <!-- Manufacturer names -->
+    <string-array name="machine_manufacturers">
+        <item>unknown</item>
+        <item>IGT</item>
+        <item>Aristocrat</item>
+        <item>WMS</item>
+        <item>Bally</item>
+        <item>Scientific Games</item>
+        <item>Everi</item>
+        <item>Other</item>
+    </string-array>
+</resources>
