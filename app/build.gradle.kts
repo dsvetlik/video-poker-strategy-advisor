@@ -61,10 +61,8 @@ dependencies {
     implementation("androidx.camera:camera-view:1.3.1")
     implementation("androidx.camera:camera-extensions:1.3.1")
     
-    // ML Kit Text Recognition - Multiple scripts for voting system
+    // ML Kit Text Recognition - Simplified (only basic Latin for Tesseract fallback)
     implementation("com.google.mlkit:text-recognition:16.0.1")
-    implementation("com.google.mlkit:text-recognition-chinese:16.0.0")
-    implementation("com.google.mlkit:text-recognition-korean:16.0.0")
     
     // Tesseract OCR for card text recognition
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.6.0")

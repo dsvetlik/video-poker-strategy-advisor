@@ -15,8 +15,6 @@ data class DetectedCard(
 
 class CardDetector {
     
-    private val imagePreprocessor = ImagePreprocessor()
-    
     companion object {
         private const val TAG = "CardDetector"
         
