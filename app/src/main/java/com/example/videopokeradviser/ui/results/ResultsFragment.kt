@@ -12,6 +12,7 @@ import com.example.videopokeradviser.R
 import com.example.videopokeradviser.databinding.FragmentResultsBinding
 import com.example.videopokeradviser.model.Card
 import com.example.videopokeradviser.recognition.CardRecognitionService
+import com.example.videopokeradviser.ui.correction.UserCorrectionFragment
 import com.example.videopokeradviser.strategy.*
 import kotlinx.coroutines.launch
 
@@ -46,6 +47,7 @@ class ResultsFragment : Fragment() {
             if (cards != null) {
                 displayRecognizedCards(cards)
                 calculateAndDisplayStrategy(cards)
+                showLearningHelpIfNeeded()
             }
         }
     }
@@ -58,6 +60,10 @@ class ResultsFragment : Fragment() {
         
         binding.showAlternativesButton.setOnClickListener {
             toggleAlternatives()
+        }
+        
+        binding.helpLearnButton.setOnClickListener {
+            navigateToCardCorrection()
         }
     }
 
@@ -173,6 +179,37 @@ class ResultsFragment : Fragment() {
         binding.reasoningText.text = ""
         binding.currentHandText.text = "Unable to analyze hand"
         binding.currentPayoutText.text = ""
+    }
+    
+    private fun showLearningHelpIfNeeded() {
+        // For now, show the learning help for demonstration
+        // In the future, this would check actual recognition confidence
+        val shouldShowHelp = recognizedCards.any { it.confidence < 0.8f }
+        
+        if (shouldShowHelp) {
+            binding.learningHelpCard.visibility = View.VISIBLE
+        } else {
+            binding.learningHelpCard.visibility = View.GONE
+        }
+    }
+    
+    private fun navigateToCardCorrection() {
+        // For this demo, we'll show correction for the first card
+        // In a full implementation, this would allow selecting which card to correct
+        val firstCard = recognizedCards.firstOrNull()
+        if (firstCard != null && firstCard.card != null) {
+            val correctionFragment = UserCorrectionFragment.newInstance(
+                recognizedRank = firstCard.card.rank.name,
+                recognizedSuit = firstCard.card.suit.name,
+                confidence = firstCard.confidence,
+                cardIndex = 0
+            )
+            
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragment_container, correctionFragment)
+                .addToBackStack("card_correction")
+                .commit()
+        }
     }
 
     override fun onDestroyView() {

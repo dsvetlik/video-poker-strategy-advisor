@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background_dark"
+    tools:context=".ui.correction.UserCorrectionFragment">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Header -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/correction_title"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary"
+            android:gravity="center"
+            android:layout_marginBottom="16dp" />
+
+        <!-- Card Image Display -->
+        <androidx.cardview.widget.CardView
+            android:layout_width="200dp"
+            android:layout_height="280dp"
+            android:layout_gravity="center"
+            android:layout_marginBottom="16dp"
+            app:cardCornerRadius="12dp"
+            app:cardElevation="8dp">
+
+            <ImageView
+                android:id="@+id/cardImageView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="centerCrop"
+                android:contentDescription="@string/card_image_description"
+                tools:src="@drawable/ic_card_placeholder" />
+
+        </androidx.cardview.widget.CardView>
+
+        <!-- Recognition Result Display -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/rounded_background"
+            android:padding="16dp">
+
+            <TextView
+                android:id="@+id/recognitionResultText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/correction_recognition_placeholder"
+                android:textSize="18sp"
+                android:textColor="@color/text_primary"
+                android:gravity="center"
+                android:layout_marginBottom="8dp"
+                tools:text="I think this card is: 7♠" />
+
+            <TextView
+                android:id="@+id/confidenceText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/correction_confidence_placeholder"
+                android:textSize="14sp"
+                android:textColor="@color/text_secondary"
+                android:gravity="center"
+                tools:text="Confidence: 45%" />
+
+        </LinearLayout>
+
+        <!-- Correct Button (shown when confidence is high) -->
+        <Button
+            android:id="@+id/correctButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/correction_correct_button"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:backgroundTint="@color/success_green"
+            android:textColor="@android:color/white"
+            android:layout_marginBottom="8dp"
+            app:cornerRadius="8dp" />
+
+        <!-- Show Correction Button -->
+        <Button
+            android:id="@+id/showCorrectionButton"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/correction_show_correction_button"
+            android:textSize="16sp"
+            android:backgroundTint="@color/primary_orange"
+            android:textColor="@android:color/white"
+            android:layout_marginBottom="16dp"
+            app:cornerRadius="8dp" />
+
+        <!-- Correction Section (hidden by default) -->
+        <LinearLayout
+            android:id="@+id/correctionSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:background="@drawable/rounded_background"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/correction_selection_title"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary"
+                android:layout_marginBottom="16dp"
+                android:gravity="center" />
+
+            <!-- Rank Selection -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="12dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/correction_rank_label"
+                    android:textSize="16sp"
+                    android:textColor="@color/text_primary" />
+
+                <Spinner
+                    android:id="@+id/rankSpinner"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="2"
+                    android:background="@drawable/spinner_background"
+                    android:spinnerMode="dropdown" />
+
+            </LinearLayout>
+
+            <!-- Suit Selection -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="16dp"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/correction_suit_label"
+                    android:textSize="16sp"
+                    android:textColor="@color/text_primary" />
+
+                <Spinner
+                    android:id="@+id/suitSpinner"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="2"
+                    android:background="@drawable/spinner_background"
+                    android:spinnerMode="dropdown" />
+
+            </LinearLayout>
+
+            <!-- Submit Correction Button -->
+            <Button
+                android:id="@+id/submitCorrectionButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:text="@string/correction_submit_button"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:backgroundTint="@color/success_green"
+                android:textColor="@android:color/white"
+                app:cornerRadius="8dp" />
+
+        </LinearLayout>
+
+        <!-- Learning Feedback Text (hidden by default) -->
+        <TextView
+            android:id="@+id/learningFeedbackText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/correction_learning_feedback_placeholder"
+            android:textSize="16sp"
+            android:textColor="@color/success_green"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:visibility="gone"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/rounded_background_success"
+            android:padding="12dp"
+            tools:text="Thanks! I'll remember this pattern next time." />
+
+        <!-- Action Buttons -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/skipButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="@string/correction_skip_button"
+                android:textSize="14sp"
+                android:backgroundTint="@color/text_secondary"
+                android:textColor="@android:color/white"
+                android:layout_marginEnd="8dp"
+                app:cornerRadius="8dp" />
+
+            <Button
+                android:id="@+id/cancelButton"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:text="@string/correction_cancel_button"
+                android:textSize="14sp"
+                android:backgroundTint="@color/text_secondary"
+                android:textColor="@android:color/white"
+                android:layout_marginStart="8dp"
+                app:cornerRadius="8dp" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</ScrollView>

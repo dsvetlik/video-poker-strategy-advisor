@@ -7,4 +7,11 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    
+    <!-- App Theme Colors -->
+    <color name="background_dark">#FF0D1B0E</color>
+    <color name="text_primary">#FFFFFFFF</color>
+    <color name="text_secondary">#FFAAAAAA</color>
+    <color name="primary_orange">#FFFF6B35</color>
+    <color name="success_green">#FF4CAF50</color>
 </resources>

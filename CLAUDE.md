@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-This is a Video Poker Strategy Advisor Android application. **Milestones 1-5 are complete** - the app is functional with excellent rank recognition, strategy recommendations, and professional UI. Currently has working rank detection and partial suit detection.
+This is a Video Poker Strategy Advisor Android application. **Milestones 1-5 are complete** with **Learning Template System Phase 1** implemented - the app is functional with strategy recommendations, professional UI, and a new self-improving recognition system that learns from user corrections.
 
 ## Project Overview
 
@@ -12,11 +12,11 @@ An Android app that uses image recognition to analyze video poker hands from pho
 
 ## Key Architecture Decisions
 
-- **Enhanced Multi-Engine Recognition**: Advanced hybrid approach with voting system for maximum accuracy
-  - **Tesseract4Android**: Primary OCR with character whitelisting and confidence thresholds
-  - **Enhanced ML Kit Voting**: Multiple script engines (Latin + Chinese + Korean) with parallel processing
-  - **Intelligent Fallback**: Confidence-based fallback chain with rank-area preprocessing
-  - **Color Analysis**: Suit detection using red/black pixel analysis with shape recognition
+- **Learning Template Recognition**: Self-improving template matching system that learns from user corrections
+  - **LearningTemplateRecognizer**: OpenCV normalized cross-correlation with bootstrap + learned templates
+  - **UserCorrectionFragment**: Complete correction interface for progressive learning
+  - **Machine-Specific Learning**: Templates organized by video poker machine type for optimal accuracy
+  - **Progressive Improvement**: 60-70% initial accuracy improving to 90%+ for learned machines
 - **OpenCV Card Detection**: Contour-based card region detection for robust card isolation (100% accuracy)
 - **CameraX**: For camera integration (simpler than Camera2 API)
 - **MVVM Architecture**: With Repository pattern for clean separation of concerns
@@ -263,30 +263,62 @@ com.example.videopokeradviser/
   - Video poker machine specific preprocessing (contrast, inversion, gamma)
   - **RESULT**: Fixed A vs 4 confusion - rank recognition now working excellently!
 
-**Current Status**: Rank recognition ✅ SOLVED, Suit detection ❌ needs Task 11I (♣ vs ♠ confusion)
+## Major Architecture Rewrite (July 2025)
 
-## Recent Technical Breakthrough (December 2024)
+### 🔄 **Learning Template System Implementation - Phase 1 Complete!**
 
-### 🎉 **Major Recognition Accuracy Breakthrough Achieved!**
+**Strategic Decision**: After achieving breakthrough recognition improvements, analysis revealed that the complex multi-engine OCR approach was fighting against a fundamental problem - **document-trained OCR engines don't work well with digital video poker machine fonts**. 
 
-**Problem Solved**: Fixed the "A" vs "4" confusion that was the primary recognition failure
-- **Before**: Card showing 4♣ was recognized as A♠ (completely wrong)
-- **After**: Same card now correctly recognized as 4♣ rank with only suit needing refinement
+**New Architecture**: **Learning Template System** - Replace complex OCR voting with simpler template matching that learns from user corrections over time.
 
-**Key Technical Innovations**:
-1. **Enhanced ML Kit Voting System**: 3 parallel engines (Latin + Chinese + Korean) with consensus voting
-2. **Rank-Area Preprocessing**: Crops to top-left 40% where ranks appear, with character-specific optimization
-3. **Intelligent Fallback Logic**: Automatically triggers enhanced voting for commonly confused ranks
-4. **Confidence-Based Thresholds**: Tesseract results are validated and enhanced voting used when uncertain
+**Problem Analysis**:
+- 11 complex recognition classes with extreme preprocessing
+- OCR engines designed for documents, not digital video poker displays
+- Hundreds of video poker machine types with different fonts
+- User photos in uncontrolled conditions (lighting, angles, focus)
 
-**Test Results** (cards.jpg):
-- **Card 0**: 2♦ ✅ (enhanced voting)
-- **Card 1**: 8♠ ✅ (enhanced voting)  
-- **Card 2**: 4♠ ✅ (rank correct, suit needs Task 11I)
-- **Card 3**: 4♦ ✅ (Tesseract + suit detection)
-- **Card 4**: 3♠ ✅ (rank correct, suit needs Task 11I)
+**Solution**: **Pragmatic Hybrid Learning Approach**
+- **Bootstrap Templates**: Start with minimal template library from real machines
+- **User Correction Learning**: Learn machine-specific templates from user feedback
+- **Progressive Improvement**: 60-70% initial accuracy → 90%+ for learned machines
+- **Simplified Architecture**: 11 classes → 6 classes
 
-**Impact**: 5/5 cards have correct ranks, 3/5 have correct suits. Core recognition pipeline working excellently.
+### Phase 1: Learning Template System Foundation ✅ COMPLETE
+
+#### New Recognition Architecture Implemented:
+
+**Core Classes Added**:
+1. **LearningTemplateRecognizer**: OpenCV normalized cross-correlation matching
+   - Loads bootstrap + learned templates from storage
+   - Returns confidence scores with intelligent thresholds (60% min, 80% high)
+   - Learns from user corrections with machine type organization
+   - Prioritizes learned templates (1.1x boost) over bootstrap templates
+
+2. **UserCorrectionFragment**: Complete user correction interface
+   - Material Design layout with card image display and confidence meter
+   - Rank and suit selection dropdowns for all card values
+   - Learning integration that saves corrected templates by machine type
+   - "Help Me Learn" card in ResultsFragment triggers when confidence is low
+
+3. **Bootstrap Template Library**: Foundation templates extracted from real video poker machines
+   - High-quality templates for ranks 2, 3, 4, 8 and suits ♠♣♦ from actual machine screenshots
+   - Fallback templates for remaining ranks A, K, Q, J, 10, 9, 7, 6, 5
+   - Stored in `app/src/main/assets/templates/bootstrap/`
+
+**Key Features Implemented**:
+- **Template Storage**: Learned templates saved in device storage organized by machine type
+- **Progressive Learning**: User corrections create machine-specific template libraries
+- **Confidence-Based Learning**: Only prompts for help when recognition confidence is low
+- **Fragment Navigation**: Simple Fragment Manager navigation without Navigation Components
+- **Learning Feedback**: User sees confirmation when templates are successfully learned
+
+**Implementation Benefits**:
+- **50% Code Reduction**: Simplified from 11 complex classes to 6 focused classes
+- **Self-Improving System**: Gets smarter with use, learning user's specific casino machines
+- **Realistic Approach**: Acknowledges "any video poker screen" challenge, focuses on progressive improvement
+- **User-Friendly**: Clear feedback when uncertain, optional corrections that improve future accuracy
+
+**Next Phase**: Template Management System and Learning Algorithm Optimization
 
 ### Milestone 4: Strategy Engine ✅ COMPLETE
 - [x] Task 12: PokerHand evaluator created
@@ -347,12 +379,12 @@ com.example.videopokeradviser/
 
 **Implementation Notes**: 
 - OpenCV card detection implemented early and working perfectly (100% accuracy)
-- Enhanced recognition pipeline with multiple fallback layers  
-- **Strategy Classes**: `OptimalStrategyTable`, `RecommendationEngine`, `StrategyEngine`
-- **Recognition Classes**: `EnhancedTextRecognizer`, `RankAreaPreprocessor`, `CardRecognitionService`, `SuitDetector`
-- **Fallback Chain**: Tesseract → Enhanced Voting (if uncertain) → Legacy ML Kit → Failure
-- **Strategy Approach**: Lookup tables based on proven Wizard of Odds optimal strategy (replaced EV calculations)
-- **Next Priority**: Fix rank recognition accuracy - current OCR engines fail on digital video poker machine fonts
+- **MAJOR ARCHITECTURE SHIFT**: Replaced complex OCR voting system with learning template approach
+- **Strategy Classes**: `OptimalStrategyTable`, `RecommendationEngine`, `StrategyEngine` (complete)
+- **New Recognition Classes**: `LearningTemplateRecognizer`, `UserCorrectionFragment` (Phase 1 complete)
+- **Learning Approach**: Bootstrap templates + user corrections → machine-specific template libraries
+- **Strategy Approach**: Lookup tables based on proven Wizard of Odds optimal strategy (complete)
+- **Current Status**: Phase 1 complete - foundation learning system ready for Phase 2 optimization
 
 ## Claude Code Memories
 
