@@ -251,45 +251,44 @@ class CameraFragment : Fragment() {
         Log.d(TAG, "Recognition stats - Success rate: ${String.format("%.1f", stats.successRate * 100)}%, Average confidence: ${String.format("%.2f", stats.averageConfidence)}")
         
         // Navigate to results screen
-        val cards = recognizedCards.mapNotNull { it.card }
-        val confidences = recognizedCards.map { it.confidence }
-        if (cards.size == 5) {
-            navigateToResults(cards, confidences)
-        }
+        navigateToResultsFromRecognition(recognizedCards)
     }
     
     private fun handlePartialRecognitionSuccess(recognizedCards: List<CardRecognitionService.RecognizedCard>, errorMessage: String) {
         val stats = cardRecognitionService.getRecognitionStats(recognizedCards)
-        val partialMessage = "⚠️ Partial: ${stats.successfulCards}/${stats.totalCards} cards"
+        val partialMessage = "⚠️ Partial: ${stats.successfulCards}/${stats.totalCards} cards recognized"
         
-        Toast.makeText(requireContext(), partialMessage, Toast.LENGTH_LONG).show()
+        Toast.makeText(requireContext(), partialMessage, Toast.LENGTH_SHORT).show()
         Log.w(TAG, "Partial recognition: $errorMessage")
-        
-        // Show what was found and what failed for debugging
-        val successful = recognizedCards.filter { it.card != null }.map { it.card.toString() }
-        val failed = recognizedCards.filter { it.card == null }.map { "Pos${it.position}:'${it.rawText}'" }
-        
-        if (successful.isNotEmpty()) {
-            Toast.makeText(requireContext(), "Found: ${successful.joinToString()}", Toast.LENGTH_LONG).show()
-        }
-        if (failed.isNotEmpty()) {
-            Toast.makeText(requireContext(), "Failed: ${failed.joinToString()}", Toast.LENGTH_LONG).show()
-        }
         
         recognizedCards.forEach { recognizedCard ->
             val cardStr = recognizedCard.card?.toString() ?: "FAILED"
             val confidence = String.format("%.2f", recognizedCard.confidence)
             Log.d(TAG, "Position ${recognizedCard.position}: $cardStr (confidence: $confidence, raw: '${recognizedCard.rawText}')")
         }
+        
+        // Navigate to results screen where user can fix unrecognized cards
+        navigateToResultsFromRecognition(recognizedCards)
     }
     
     private fun handleRecognitionFailure(exception: Exception) {
         val failureMessage = "💥 Recognition failed: ${exception.message}"
-        Toast.makeText(requireContext(), failureMessage, Toast.LENGTH_LONG).show()
+        Toast.makeText(requireContext(), failureMessage, Toast.LENGTH_SHORT).show()
         Log.e(TAG, "Recognition failure", exception)
         
-        // Show helpful debugging info
-        Toast.makeText(requireContext(), "Check logs for detailed debug info", Toast.LENGTH_SHORT).show()
+        // Create empty recognition results and navigate to results screen
+        // User can still use the correction interface to identify cards
+        val emptyResults = (0 until 5).map { position ->
+            CardRecognitionService.RecognizedCard(
+                position = position,
+                card = null,
+                rawText = "",
+                confidence = 0.1f,
+                detectedCard = null
+            )
+        }
+        
+        navigateToResultsFromRecognition(emptyResults)
     }
     
     private fun toggleFlash() {
@@ -380,6 +379,14 @@ class CameraFragment : Fragment() {
     
     private fun navigateToResults(cards: List<Card>, confidences: List<Float> = emptyList()) {
         val resultsFragment = ResultsFragment.newInstance(cards, confidences)
+        parentFragmentManager.beginTransaction()
+            .replace(R.id.fragment_container, resultsFragment)
+            .addToBackStack("results")
+            .commit()
+    }
+    
+    private fun navigateToResultsFromRecognition(recognizedCards: List<CardRecognitionService.RecognizedCard>) {
+        val resultsFragment = ResultsFragment.newInstanceFromRecognition(recognizedCards)
         parentFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, resultsFragment)
             .addToBackStack("results")

@@ -48,6 +48,14 @@ class CardDisplayView @JvmOverloads constructor(
         binding.fixButton.setOnClickListener {
             listener(cardIndex)
         }
+        
+        // Make the entire card clickable for correction
+        binding.cardBackground.setOnClickListener {
+            listener(cardIndex)
+        }
+        this.setOnClickListener {
+            listener(cardIndex)
+        }
     }
 
     fun setHoldState(hold: Boolean) {
@@ -104,8 +112,15 @@ class CardDisplayView @JvmOverloads constructor(
         
         binding.holdIndicator.visibility = if (isHold) VISIBLE else GONE
         binding.discardIndicator.visibility = if (isDiscard) VISIBLE else GONE
-        binding.confidenceContainer.visibility = if (showHoldDiscard) GONE else 
-            if (confidence > 0f) VISIBLE else GONE
+        
+        // Always show confidence indicators unless explicitly in hold/discard mode
+        if (!showHoldDiscard && confidence > 0f) {
+            binding.confidenceContainer.visibility = VISIBLE
+            binding.confidenceIcon.visibility = VISIBLE
+        } else if (showHoldDiscard) {
+            binding.confidenceContainer.visibility = GONE
+            binding.confidenceIcon.visibility = GONE
+        }
         
         // Add visual emphasis for hold/discard states
         when {
@@ -127,11 +142,8 @@ class CardDisplayView @JvmOverloads constructor(
     }
     
     private fun updateConfidenceDisplay() {
-        if (confidence <= 0f) {
-            binding.confidenceContainer.visibility = GONE
-            binding.confidenceIcon.visibility = GONE
-            return
-        }
+        // Always show confidence container when confidence is set
+        binding.confidenceContainer.visibility = VISIBLE
         
         // Update confidence badge
         val confidencePercent = (confidence * 100).toInt()
@@ -143,28 +155,25 @@ class CardDisplayView @JvmOverloads constructor(
                 // High confidence - green check icon
                 binding.confidenceIcon.visibility = VISIBLE
                 binding.confidenceIcon.setImageResource(R.drawable.ic_check_circle)
-                binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, R.color.confidence_high))
+                binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, android.R.color.holo_green_dark))
                 binding.fixButton.visibility = GONE
-                binding.confidenceBadge.setBackgroundResource(R.drawable.confidence_badge_background)
-                binding.confidenceBadge.setTextColor(ContextCompat.getColor(context, R.color.confidence_high))
+                binding.confidenceBadge.setTextColor(ContextCompat.getColor(context, android.R.color.holo_green_dark))
             }
             confidence >= 0.6f -> {
                 // Medium confidence - orange warning icon
                 binding.confidenceIcon.visibility = VISIBLE
                 binding.confidenceIcon.setImageResource(R.drawable.ic_warning_circle)
-                binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, R.color.confidence_medium))
+                binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, android.R.color.holo_orange_dark))
                 binding.fixButton.visibility = GONE
-                binding.confidenceBadge.setBackgroundResource(R.drawable.confidence_badge_background)
-                binding.confidenceBadge.setTextColor(ContextCompat.getColor(context, R.color.confidence_medium))
+                binding.confidenceBadge.setTextColor(ContextCompat.getColor(context, android.R.color.holo_orange_dark))
             }
             else -> {
                 // Low confidence - red warning icon + Fix button
                 binding.confidenceIcon.visibility = VISIBLE
                 binding.confidenceIcon.setImageResource(R.drawable.ic_warning_circle)
-                binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, R.color.confidence_low))
+                binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, android.R.color.holo_red_dark))
                 binding.fixButton.visibility = VISIBLE
-                binding.confidenceBadge.setBackgroundResource(R.drawable.confidence_badge_background)
-                binding.confidenceBadge.setTextColor(ContextCompat.getColor(context, R.color.confidence_low))
+                binding.confidenceBadge.setTextColor(ContextCompat.getColor(context, android.R.color.holo_red_dark))
             }
         }
         

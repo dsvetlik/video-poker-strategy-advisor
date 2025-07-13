@@ -50,11 +50,11 @@ class UserCorrectionFragment : Fragment() {
         
         // Get arguments passed from ResultsFragment
         arguments?.let { args ->
-            // For now, we'll use simple card correction without specific card images
             recognizedRank = args.getString("recognized_rank")?.let { Rank.valueOf(it) }
             recognizedSuit = args.getString("recognized_suit")?.let { Suit.valueOf(it) }
             confidence = args.getFloat("confidence", 0f)
             cardIndex = args.getInt("card_index", -1)
+            cardImage = args.getParcelable("card_bitmap")
         }
         
         setupUI()
@@ -62,9 +62,13 @@ class UserCorrectionFragment : Fragment() {
     }
     
     private fun setupUI() {
-        // Display placeholder card image for now
-        // TODO: Pass actual card images from recognition service
-        binding.cardImageView.setImageResource(R.drawable.ic_card_placeholder)
+        // Display the actual card image if available
+        if (cardImage != null) {
+            binding.cardImageView.setImageBitmap(cardImage)
+        } else {
+            // Fallback to placeholder if no image available
+            binding.cardImageView.setImageResource(R.drawable.ic_card_placeholder)
+        }
         
         // Show current recognition result
         val recognizedCard = if (recognizedRank != null && recognizedSuit != null) {
@@ -304,7 +308,8 @@ class UserCorrectionFragment : Fragment() {
             recognizedRank: String?,
             recognizedSuit: String?,
             confidence: Float,
-            cardIndex: Int
+            cardIndex: Int,
+            cardBitmap: Bitmap? = null
         ): UserCorrectionFragment {
             val fragment = UserCorrectionFragment()
             val args = Bundle().apply {
@@ -312,6 +317,7 @@ class UserCorrectionFragment : Fragment() {
                 recognizedSuit?.let { putString("recognized_suit", it) }
                 putFloat("confidence", confidence)
                 putInt("card_index", cardIndex)
+                cardBitmap?.let { putParcelable("card_bitmap", it) }
             }
             fragment.arguments = args
             return fragment

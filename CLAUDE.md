@@ -485,7 +485,54 @@ com.example.videopokeradviser/
 - **Recognition Classes**: `LearningTemplateRecognizer`, `UserCorrectionFragment`, `CardRecognitionService` (simplified)
 - **Learning Approach**: Bootstrap templates + user corrections → machine-specific template libraries
 - **Strategy Approach**: Lookup tables based on proven Wizard of Odds optimal strategy (complete)
-- **Current Status**: **Phases 1-3 Complete** - Full learning template system with simplified architecture ready for testing
+- **Current Status**: **Phases 1-3 Complete + UI Enhancement** - Full learning template system with simplified architecture and enhanced user interface ready for testing
+
+### 🎯 **Recent UI Enhancements (January 2025)**
+
+**Problem Resolved**: Recognition error flow was not user-friendly - when cards failed recognition, users only saw error toasts instead of being guided to the learning interface.
+
+**Major UI Improvements Implemented**:
+
+#### Enhanced Recognition Error Flow ✅ COMPLETE
+- **Always Navigate to Results**: Users now reach results screen regardless of recognition success/failure
+- **No Strategy with Incomplete Cards**: Strategy calculation requires all 5 cards with 70%+ confidence  
+- **Accurate Recognition Counting**: Fixed "Recognized X of Y cards" to show actual success count
+- **Confidence-Based Strategy**: Prevents strategy advice when cards are incorrectly recognized
+
+#### Individual Card Correction Interface ✅ COMPLETE
+- **Per-Card Confidence Display**: Each card shows confidence percentage and visual indicators
+- **Visual Confidence States**: 
+  - Green ✅ (80%+): High confidence, no Fix button
+  - Orange ⚠️ (60-80%): Medium confidence, no Fix button  
+  - Red ⚠️ (<60%): Low confidence with red Fix button
+- **Every Card Clickable**: Users can tap any card to open correction interface
+- **Real Card Images**: UserCorrectionFragment now displays actual captured card bitmap
+- **Clear Failed Recognition**: Shows "? ?" for unrecognized cards with very low confidence
+
+#### Complete Data Flow Implementation ✅ COMPLETE
+**Recognition → Results → Correction Chain**:
+```
+📷 CardRecognitionService (DetectedCard.bitmap) 
+    ↓
+🏠 CameraFragment (RecognizedCard objects)
+    ↓  
+📋 ResultsFragment (card bitmaps in Bundle)
+    ↓
+🔧 UserCorrectionFragment (real card image display)
+```
+
+**Key Technical Changes**:
+- **ResultsFragment.newInstanceFromRecognition()**: Passes card bitmaps and validity flags
+- **CardDisplayView**: Enhanced confidence display with always-visible indicators
+- **UserCorrectionFragment**: Accepts and displays actual card bitmap
+- **All Navigation Paths**: Lead to results screen for consistent learning opportunity
+
+**User Experience Flow**:
+```
+📷 Take Photo → 📋 Results (always shown) → 🔧 Fix Individual Cards → 🧠 Learn → 📈 Improve
+```
+
+**Current Recognition Flow**: Template matching → Tesseract fallback → User correction learning
 
 ## Claude Code Memories
 
