@@ -20,7 +20,7 @@ class CardRecognitionService(private val context: Context) {
         private const val TAG = "CardRecognitionService"
         private const val EXPECTED_CARD_COUNT = 5
         private const val USE_OPENCV = true
-        private const val TEMPLATE_CONFIDENCE_THRESHOLD = 60f
+        private const val TEMPLATE_CONFIDENCE_THRESHOLD = 40f // Lowered to rely more on template matching
     }
     
     private val cardDetector = CardDetector()
@@ -40,7 +40,11 @@ class CardRecognitionService(private val context: Context) {
         val card: Card?,
         val rawText: String,
         val confidence: Float,
-        val detectedCard: DetectedCard?
+        val detectedCard: DetectedCard?,
+        val templateSource: String? = null,
+        val templatePath: String? = null,
+        val suitDetectorResult: String? = null,
+        val suitsMatch: Boolean? = null
     )
     
     /**
@@ -103,21 +107,41 @@ class CardRecognitionService(private val context: Context) {
                 val templateResult = learningTemplateRecognizer.recognizeCard(detectedCard.bitmap)
                 
                 if (templateResult.overallConfidence >= TEMPLATE_CONFIDENCE_THRESHOLD / 100f) {
-                    // Template matching succeeded with high confidence
-                    val card = if (templateResult.bestMatch?.rank != null && templateResult.bestMatch.suit != null) {
-                        Card(templateResult.bestMatch.rank, templateResult.bestMatch.suit)
-                    } else {
-                        null
+                    // Template matching succeeded - prioritize template results over fallback
+                    val templateRank = templateResult.bestMatch?.rank
+                    val templateSuit = templateResult.bestMatch?.suit
+                    
+                    val card = when {
+                        templateRank != null && templateSuit != null -> {
+                            // Both rank and suit from templates (best case)
+                            Card(templateRank, templateSuit)
+                        }
+                        templateRank != null -> {
+                            // Rank from template, try suit detection as fallback
+                            val detectedSuit = suitDetector.detectSuit(detectedCard.bitmap)
+                            if (detectedSuit != null) Card(templateRank, detectedSuit) else null
+                        }
+                        else -> null
                     }
                     
                     Log.d(TAG, "Template matching SUCCESS for card $index: $card (confidence: ${templateResult.overallConfidence * 100}%)")
+                    
+                    // Test SuitDetector independently for comparison (DEBUG - no behavior change)
+                    val detectedSuit = suitDetector.detectSuit(detectedCard.bitmap)
+                    val suitsMatch = (detectedSuit == templateSuit)
+                    
+                    Log.d(TAG, "SUIT DEBUG card $index - Template: $templateSuit, SuitDetector: $detectedSuit, Match: $suitsMatch")
                     
                     val recognizedCard = RecognizedCard(
                         position = detectedCard.position,
                         card = card,
                         rawText = "${card?.rank}${card?.suit?.symbol}",
                         confidence = templateResult.overallConfidence,
-                        detectedCard = detectedCard
+                        detectedCard = detectedCard,
+                        templateSource = templateResult.bestMatch?.templateSource,
+                        templatePath = templateResult.bestMatch?.templatePath,
+                        suitDetectorResult = detectedSuit?.name,
+                        suitsMatch = suitsMatch
                     )
                     
                     addRecognizedCard(recognizedCards, index, recognizedCard, detectedCards.size, callback)
@@ -195,12 +219,21 @@ class CardRecognitionService(private val context: Context) {
                 
                 val confidence = if (card != null) 0.5f else 0.2f // Lower confidence than template matching
                 
+                // Test SuitDetector for Tesseract fallback cases too (DEBUG)
+                val detectedSuitFallback = suitDetector.detectSuit(detectedCard.bitmap)
+                val suitMatchFallback = (detectedSuitFallback == card?.suit)
+                Log.d(TAG, "SUIT DEBUG card $index (Tesseract) - Card: ${card?.suit}, SuitDetector: $detectedSuitFallback, Match: $suitMatchFallback")
+                
                 val recognizedCard = RecognizedCard(
                     position = detectedCard.position,
                     card = card,
                     rawText = recognizedText,
                     confidence = confidence,
-                    detectedCard = detectedCard
+                    detectedCard = detectedCard,
+                    templateSource = "tesseract_fallback",
+                    templatePath = null,
+                    suitDetectorResult = detectedSuitFallback?.name,
+                    suitsMatch = suitMatchFallback
                 )
                 
                 addRecognizedCard(recognizedCards, index, recognizedCard, totalCards, callback)
@@ -230,7 +263,9 @@ class CardRecognitionService(private val context: Context) {
             card = null,
             rawText = "",
             confidence = 0.1f, // Very low confidence for failed recognition
-            detectedCard = detectedCard
+            detectedCard = detectedCard,
+            templateSource = "recognition_failed",
+            templatePath = null
         )
         
         addRecognizedCard(recognizedCards, index, recognizedCard, totalCards, callback)

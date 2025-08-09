@@ -71,7 +71,88 @@
                 android:textSize="14sp"
                 android:textColor="@color/text_secondary"
                 android:gravity="center"
+                android:layout_marginBottom="8dp"
                 tools:text="Confidence: 45%" />
+
+            <TextView
+                android:id="@+id/templateSourceText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="12sp"
+                android:textColor="@color/text_secondary"
+                android:gravity="center"
+                android:visibility="gone"
+                tools:text="Matched template: learned:IGT" />
+
+        </LinearLayout>
+
+        <!-- Debugging Section (collapsible) -->
+        <LinearLayout
+            android:id="@+id/debugSection"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/rounded_background"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Debug Info"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:textColor="@color/text_primary"
+                android:layout_marginBottom="8dp"
+                android:gravity="center" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginBottom="8dp">
+
+                <ImageView
+                    android:id="@+id/cardImageDebug"
+                    android:layout_width="80dp"
+                    android:layout_height="112dp"
+                    android:layout_marginEnd="8dp"
+                    android:scaleType="centerCrop"
+                    android:background="@drawable/rounded_background"
+                    android:contentDescription="Card being recognized" />
+
+                <TextView
+                    android:layout_width="16dp"
+                    android:layout_height="wrap_content"
+                    android:text="→"
+                    android:textSize="24sp"
+                    android:textColor="@color/text_secondary"
+                    android:gravity="center"
+                    android:layout_gravity="center_vertical" />
+
+                <ImageView
+                    android:id="@+id/matchedTemplateImage"
+                    android:layout_width="80dp"
+                    android:layout_height="112dp"
+                    android:layout_marginStart="8dp"
+                    android:scaleType="centerCrop"
+                    android:background="@drawable/rounded_background"
+                    android:contentDescription="Matched template"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/debugInfoText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="11sp"
+                android:textColor="@color/text_secondary"
+                android:fontFamily="monospace"
+                tools:text="Template: bootstrap/ranks/8.png\nMethod: CCOEFF_NORMED\nConfidence: 0.823" />
 
         </LinearLayout>
 
@@ -88,17 +169,37 @@
             android:layout_marginBottom="8dp"
             app:cornerRadius="8dp" />
 
-        <!-- Show Correction Button -->
-        <Button
-            android:id="@+id/showCorrectionButton"
+        <!-- Action Buttons Row -->
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/correction_show_correction_button"
-            android:textSize="16sp"
-            android:backgroundTint="@color/primary_orange"
-            android:textColor="@android:color/white"
-            android:layout_marginBottom="16dp"
-            app:cornerRadius="8dp" />
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="16dp">
+
+            <Button
+                android:id="@+id/showCorrectionButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="2"
+                android:text="@string/correction_show_correction_button"
+                android:textSize="16sp"
+                android:backgroundTint="@color/primary_orange"
+                android:textColor="@android:color/white"
+                android:layout_marginEnd="8dp"
+                app:cornerRadius="8dp" />
+
+            <Button
+                android:id="@+id/showDebugButton"
+                android:layout_width="0dp"
+                android:layout_height="56dp"
+                android:layout_weight="1"
+                android:text="Debug"
+                android:textSize="14sp"
+                android:backgroundTint="@color/text_secondary"
+                android:textColor="@android:color/white"
+                app:cornerRadius="8dp" />
+
+        </LinearLayout>
 
         <!-- Correction Section (hidden by default) -->
         <LinearLayout

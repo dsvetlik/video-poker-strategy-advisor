@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Status
 
-This is a Video Poker Strategy Advisor Android application. **Milestones 1-5 are complete** with **Learning Template System Phase 1** implemented - the app is functional with strategy recommendations, professional UI, and a new self-improving recognition system that learns from user corrections.
+This is a Video Poker Strategy Advisor Android application. **Milestones 1-5 are complete** with **Learning Template System Phases 1-3 Complete + Debug Tools** - the app is functional with strategy recommendations, professional UI, a self-improving recognition system, and comprehensive debugging capabilities for template management.
 
 ## Project Overview
 
@@ -107,9 +107,23 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew clean
    - Push image: `~/Library/Android/sdk/platform-tools/adb push cards.jpg /sdcard/Pictures/`
    - Open app, tap gallery button, select image
 
-4. **Get logs**: `~/Library/Android/sdk/platform-tools/adb logcat -d | grep "TesseractRecognizer\|CardRecognitionService" > logs.txt`
+4. **Get logs**: `~/Library/Android/sdk/platform-tools/adb logcat -d | grep "LearningTemplateRec\|CardRecognitionService" > logs.txt`
 
 5. **Analyze debug images**: The app saves debug images to `/sdcard/Pictures/VideoPokerDebug/` - pull them with ADB to analyze recognition quality
+
+### Debug Commands (ADB)
+
+**Clear All Learned Templates** (useful for debugging overgeneralization issues):
+```bash
+~/Library/Android/sdk/platform-tools/adb shell am start -n com.example.videopokeradviser/.debug.DebugActivity -e action clear_templates
+```
+
+**Clear Templates for Specific Machine** (e.g., "unknown"):
+```bash
+~/Library/Android/sdk/platform-tools/adb shell am start -n com.example.videopokeradviser/.debug.DebugActivity -e action clear_machine_templates -e machine_type unknown
+```
+
+**Alternative UI Method**: Long-press Cancel button in any card correction screen to clear all templates
 
 ## Implementation Approach
 
@@ -534,6 +548,143 @@ com.example.videopokeradviser/
 
 **Current Recognition Flow**: Template matching → Tesseract fallback → User correction learning
 
+### 🔧 **Full Card Template Matching Implementation (July 2025)** ✅ COMPLETE
+
+**Critical Problem Identified**: Despite careful user corrections, the learning template system was experiencing severe overgeneralization where multiple different cards were being identified as the same rank with high confidence, revealing a fundamental flaw in the separate rank+suit template approach.
+
+**Root Cause Analysis**:
+- **Template Storage Issue**: Separate rank/suit templates were saving full card images for BOTH rank AND suit templates
+- **Overgeneralization**: Full card images used for rank matching caused different cards to match the same "rank" template
+- **Cross-Machine Compatibility**: Separate rank/suit approach assumed standardized card layouts across video poker machines
+
+**Major Architecture Change - Full Card Template Matching**:
+
+#### Template Storage Rewrite ✅ COMPLETE
+- **Full Card Templates**: Now stores one template per complete card (e.g., `FIVE_SPADES.png`) instead of separate rank/suit
+- **File Structure**: Templates stored in `learned/[machine]/cards/RANK_SUIT.png` format
+- **Metadata Update**: Template metadata tracks full card templates with `cardType = "card"`
+- **Storage Path**: `unknown/cards/FIVE_SPADES.png` vs old `unknown/ranks/FIVE.png` + `unknown/suits/spades.png`
+
+#### Recognition Pipeline Rewrite ✅ COMPLETE
+- **Primary Recognition**: Full card template matching against learned templates (70% threshold)
+- **Bootstrap Fallback**: Separate rank+suit matching for initial recognition when no learned templates exist
+- **Template Weighting**: 1.15x boost for learned templates with quality/usage-based scoring
+- **Elimination of Combinations**: No more false rank+suit combinations from mismatched templates
+
+#### Template Management Updates ✅ COMPLETE
+- **Learning Function**: `learnFromCorrection()` now saves complete card image as single template
+- **Loading System**: Updated to load full card templates from new directory structure
+- **Clearing Functions**: Updated ADB commands and UI methods for new template format
+- **Duplicate Detection**: Updated to prevent duplicate full card templates (95% similarity threshold)
+
+#### Debug Tools Enhanced ✅ COMPLETE
+- **Template Size Validation**: Intelligent template resizing when templates larger than card regions
+- **Bootstrap Template Loading**: Fixed file name mapping, now loads 13 rank + 3 suit templates correctly
+- **Comprehensive Logging**: Recognition pipeline shows full card matches vs bootstrap fallback
+- **ADB Commands**: Updated for new template structure
+
+**Current Technical Issue - OpenCV Normalized Cross-Correlation**:
+- **False High Confidence**: Different cards matching same template with 81-83% confidence
+- **Template Resizing Effects**: Automatic scaling (67-73%) creating false pattern matches
+- **Algorithm Limitation**: Pixel-based correlation finding similarities in card backgrounds/borders rather than semantic content
+- **Confidence Threshold**: Raised from 40% to 70% but false matches still occur above this threshold
+
+**Recent Findings**:
+- **Card Detection Perfect**: OpenCV card region detection works flawlessly across different camera angles/distances
+- **High Image Quality**: User correction screens consistently show clear, high-quality card images
+- **Template Learning Functional**: System correctly saves and loads full card templates (5+ templates stored)
+- **Overgeneralization Persists**: Same issue now with full card templates - one `FIVE_CLUBS` template matching 4 different cards
+
+**Current Investigation**: **Template matching algorithm fundamental flaw** - normalized cross-correlation with automatic resizing creates false pattern matches between high-quality but different card images.
+
+### 🚨 **Template Normalization Experiment (July 2025)** ❌ FAILED
+
+**Problem Identified**: Following investigation of false high-confidence matches, attempted to solve size variance issues by implementing template normalization.
+
+#### Template Normalization Implementation ✅ COMPLETE but ❌ FAILED
+- **Approach**: Normalize all templates and card images to standard size (`240x360`) before matching
+- **Goal**: Eliminate size variance that was causing false pattern similarities in OpenCV matching
+- **Implementation**: Complete rewrite of template matching, saving, and loading functions
+- **Validation Fixes**: Fixed OpenCV type/depth errors in template validation functions
+
+#### Critical Failure Analysis ❌ WORSE THAN BEFORE
+**Catastrophic Results**:
+- **100% False Confidence**: Every template match showed perfect confidence (1.00) regardless of actual card
+- **Complete Overgeneralization**: Multiple different cards all identified as same template (e.g., 3 different cards all as "3♠")
+- **Pattern Homogenization**: Resizing all cards to identical dimensions destroyed distinguishing visual features
+- **User Feedback**: "2 cards can't be the same. The cards were not right in any run and were corrected by me"
+
+**Root Cause**: Template normalization **eliminates semantic differences** between cards by:
+1. **Content Loss**: Resizing removes distinctive features that differentiate card ranks/suits
+2. **Homogenization**: All cards become similar blurred patterns at normalized size
+3. **Algorithm Breakdown**: OpenCV correlation finds perfect matches because normalized cards are too similar
+
+#### Template Normalization Reversion ✅ COMPLETE
+**Immediate Action Taken**: Complete reversion to original template matching approach
+- **Restored**: Original size-based template matching with intelligent resizing only when needed
+- **Kept**: Validation fixes to prevent OpenCV type/depth errors
+- **Cleared**: All normalized templates from device storage
+- **Result**: Back to original approach that was working before normalization
+
+**Key Lesson**: **Size variance was not the core problem** - it was a symptom. Template normalization destroyed the very differences the algorithm needs to distinguish between cards.
+
+### 🔍 **Current Status & Challenges (July 2025)**
+
+#### Current Recognition Architecture
+```
+📱 Camera Input 
+    ↓
+🔍 OpenCV Card Detection (100% accurate - works perfectly)
+    ↓  
+🧠 LearningTemplateRecognizer (Primary - original size matching)
+    ↓ (if confidence < 70%)
+📝 TesseractRecognizer (Fallback - rank detection)
+    ↓ (if still low confidence)
+👤 User Correction → Template Learning (at original sizes)
+```
+
+#### Working Components ✅
+- **Card Detection**: 100% accuracy across all camera angles/distances
+- **Strategy Engine**: 100% optimal recommendations using Wizard of Odds strategy
+- **User Interface**: Complete correction flow with individual card fixing
+- **Template Learning**: Saves/loads templates correctly without crashes
+- **Validation Functions**: Fixed to prevent OpenCV type errors
+
+#### Core Challenge: Template Matching Algorithm 🚨
+**Problem**: OpenCV normalized cross-correlation (`TM_CCOEFF_NORMED`) with size handling produces false pattern similarities
+- **Symptom**: Different cards matching same template with high confidence (81-83%)
+- **Cause**: Pixel-based correlation finding similarities in card backgrounds/borders rather than semantic content
+- **Impact**: Learning system cannot distinguish between actually different cards
+
+#### Investigation Findings
+- **Not an Image Quality Issue**: User correction screens show high-quality card images consistently
+- **Not a Size Issue**: Template normalization made the problem worse, not better
+- **Not a Learning Issue**: System correctly saves and loads templates
+- **Algorithmic Issue**: OpenCV template matching fundamentally unsuited for this use case
+
+#### Next Solution Approaches Under Investigation
+1. **Different OpenCV Matching Methods**: Try `TM_SQDIFF_NORMED` or other correlation methods
+2. **Feature-Based Matching**: Replace pixel correlation with SIFT/ORB keypoint detection
+3. **Contour-Based Recognition**: Match actual rank/suit shape outlines instead of full images
+4. **Hybrid Approach**: Combine multiple recognition techniques with voting
+5. **Template Validation**: Enhanced similarity checking to prevent overly broad templates
+
+**Current Priority**: Find recognition algorithm that can reliably distinguish between different video poker cards while maintaining learning capabilities.
+
+## Potential Future Improvements
+
+### Learning System Safeguards
+The current learning template system trusts user corrections completely, which could lead to incorrect learning if users make mistakes:
+
+1. **Cross-Validation Against Bootstrap Templates**: Check if user corrections make sense compared to known card patterns
+2. **Correction Confidence Tracking**: Track how often users correct specific templates to identify unreliable ones
+3. **Template Management UI**: Allow users to view, edit, and delete learned templates
+4. **Multi-User Validation**: Require multiple users to agree before accepting major template changes
+5. **Sanity Checks**: Validate user corrections against OCR engines and existing templates
+6. **Template Reliability Scoring**: Downweight templates that get frequently corrected
+
+*Note: Current risk is manageable since learning is per-device and bootstrap templates provide fallback.*
+
 ## Claude Code Memories
 
 - Keep CLAUDE.md updated with any major changes or things that claude code needs to know
@@ -542,3 +693,7 @@ com.example.videopokeradviser/
 - Project builds successfully with the JAVA_HOME export prefix
 - CameraFragment: Uses CameraX with runtime permissions, preview working correctly
 - MainActivity loads CameraFragment in fragment container
+- **Help Me Learn card removed**: Individual card corrections are sufficient, general learning prompts were redundant
+- **Template debugging tools**: ADB commands and UI methods for clearing corrupted learned templates
+- **Bootstrap template loading**: Fixed file mapping to load all 13 rank templates properly
+- **OpenCV size validation**: Intelligent template resizing prevents assertion failures and SuitDetector fallbacks

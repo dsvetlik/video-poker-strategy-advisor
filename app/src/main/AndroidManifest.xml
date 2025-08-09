@@ -35,6 +35,17 @@
             </intent-filter>
         </activity>
         
+        <!-- Debug activity for ADB commands -->
+        <activity
+            android:name=".debug.DebugActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="com.example.videopokeradviser.DEBUG" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        
     </application>
 
 </manifest>

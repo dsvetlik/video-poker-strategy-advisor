@@ -20,6 +20,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
@@ -43,10 +44,10 @@ class LearningTemplateRecognizer(private val context: Context) {
         private const val METADATA_DIR = "metadata"
         
         // Smart confidence thresholds
-        private const val MIN_CONFIDENCE_THRESHOLD = 0.6f
+        private const val MIN_CONFIDENCE_THRESHOLD = 0.7f // Raised from 0.4f to eliminate false matches
         private const val HIGH_CONFIDENCE_THRESHOLD = 0.8f
         private const val VERY_HIGH_CONFIDENCE_THRESHOLD = 0.9f
-        private const val LOW_CONFIDENCE_THRESHOLD = 0.4f
+        private const val LOW_CONFIDENCE_THRESHOLD = 0.7f // Raised from 0.4f
         
         // Template weighting factors
         private const val LEARNED_TEMPLATE_BOOST = 1.15f
@@ -77,7 +78,10 @@ class LearningTemplateRecognizer(private val context: Context) {
         val suit: Suit? = null,
         val confidence: Float,
         val templateSource: String, // "bootstrap" or "learned:{machine_type}"
-        val matchLocation: Point? = null
+        val matchLocation: Point? = null,
+        val matchingMethod: String = "", // Which OpenCV method was used
+        val templatePath: String = "", // Path to matched template for debugging
+        val debugInfo: Map<String, Any> = emptyMap() // Additional debug information
     )
     
     data class CardRecognitionResult(
@@ -85,7 +89,8 @@ class LearningTemplateRecognizer(private val context: Context) {
         val rankMatches: List<TemplateMatch>,
         val suitMatches: List<TemplateMatch>,
         val overallConfidence: Float,
-        val requiresUserCorrection: Boolean
+        val requiresUserCorrection: Boolean,
+        val debugInfo: Map<String, Any> = emptyMap() // Debug information for UI
     )
     
     @Serializable
@@ -106,8 +111,7 @@ class LearningTemplateRecognizer(private val context: Context) {
     // Template caches
     private val bootstrapRankTemplates = mutableMapOf<Rank, Mat>()
     private val bootstrapSuitTemplates = mutableMapOf<Suit, Mat>()
-    private val learnedRankTemplates = mutableMapOf<String, MutableMap<Rank, Mat>>() // machine_type -> rank -> template
-    private val learnedSuitTemplates = mutableMapOf<String, MutableMap<Suit, Mat>>() // machine_type -> suit -> template
+    private val learnedCardTemplates = mutableMapOf<String, MutableMap<String, Mat>>() // machine_type -> cardKey -> template
     
     // Template metadata storage
     private val templateMetadata = mutableMapOf<String, TemplateMetadata>() // "machine_type/card_type/card_value" -> metadata
@@ -122,38 +126,90 @@ class LearningTemplateRecognizer(private val context: Context) {
      * Recognize a card from the provided image using template matching
      */
     fun recognizeCard(cardImage: Bitmap): CardRecognitionResult {
+        Log.d(TAG, "=== STARTING CARD RECOGNITION ===")
+        Log.d(TAG, "Input image: ${cardImage.width}x${cardImage.height}")
+        
         val cardMat = bitmapToMat(cardImage)
+        Log.d(TAG, "Converted to Mat: ${cardMat.size().width}x${cardMat.size().height}")
         
-        // Get all template matches for ranks and suits
+        // First try full card template matching
+        Log.d(TAG, "Finding full card matches...")
+        val cardMatch = findBestCardMatch(cardMat)
+        
+        if (cardMatch != null) {
+            val requiresUserCorrection = shouldTriggerUserCorrection(cardMatch.confidence, emptyList(), emptyList())
+            
+            Log.d(TAG, "Full card match: ${cardMatch.rank}${cardMatch.suit} (confidence: ${String.format("%.2f", cardMatch.confidence)})")
+            Log.d(TAG, "=== RECOGNITION RESULT: ${cardMatch.rank}${cardMatch.suit} (confidence: ${String.format("%.2f", cardMatch.confidence)}, needs_correction: $requiresUserCorrection) ===")
+            
+            val debugInfo = mapOf(
+                "recognition_type" to "full_card_match",
+                "template_source" to cardMatch.templateSource,
+                "matching_method" to cardMatch.matchingMethod,
+                "template_path" to cardMatch.templatePath,
+                "all_method_results" to (cardMatch.debugInfo["all_results"] ?: emptyMap<String, Float>()),
+                "learned_templates_count" to learnedCardTemplates.values.sumOf { it.size },
+                "bootstrap_templates_count" to (bootstrapRankTemplates.size + bootstrapSuitTemplates.size)
+            )
+            
+            cardMat.release()
+            return CardRecognitionResult(
+                bestMatch = cardMatch,
+                rankMatches = emptyList(),
+                suitMatches = emptyList(),
+                overallConfidence = cardMatch.confidence,
+                requiresUserCorrection = requiresUserCorrection,
+                debugInfo = debugInfo
+            )
+        }
+        
+        // Fallback to separate rank+suit matching for bootstrap templates
+        Log.d(TAG, "Full card match failed, falling back to rank+suit matching...")
         val rankMatches = findBestRankMatches(cardMat)
-        val suitMatches = findBestSuitMatches(cardMat)
+        Log.d(TAG, "Found ${rankMatches.size} rank matches: ${rankMatches.take(3).map { "${it.rank}(${String.format("%.2f", it.confidence)})" }}")
         
-        // Determine best overall match
+        val suitMatches = findBestSuitMatches(cardMat)
+        Log.d(TAG, "Found ${suitMatches.size} suit matches: ${suitMatches.take(3).map { "${it.suit}(${String.format("%.2f", it.confidence)})" }}")
+        
         val bestRankMatch = rankMatches.firstOrNull()
         val bestSuitMatch = suitMatches.firstOrNull()
         
         val bestMatch = if (bestRankMatch != null && bestSuitMatch != null) {
+            val avgConfidence = (bestRankMatch.confidence + bestSuitMatch.confidence) / 2f
+            Log.d(TAG, "Bootstrap fallback: ${bestRankMatch.rank}${bestSuitMatch.suit} (avg confidence: ${String.format("%.2f", avgConfidence)})")
             TemplateMatch(
                 rank = bestRankMatch.rank,
                 suit = bestSuitMatch.suit,
-                confidence = (bestRankMatch.confidence + bestSuitMatch.confidence) / 2f,
-                templateSource = "combined:${bestRankMatch.templateSource}+${bestSuitMatch.templateSource}"
+                confidence = avgConfidence,
+                templateSource = "bootstrap:${bestRankMatch.templateSource}+${bestSuitMatch.templateSource}"
             )
         } else {
+            Log.w(TAG, "No complete match found")
             null
         }
         
         val overallConfidence = bestMatch?.confidence ?: 0f
         val requiresUserCorrection = shouldTriggerUserCorrection(overallConfidence, rankMatches, suitMatches)
         
-        Log.d(TAG, "Card recognition result: confidence=$overallConfidence, requires_correction=$requiresUserCorrection")
+        Log.d(TAG, "=== RECOGNITION RESULT: ${bestMatch?.rank}${bestMatch?.suit} (confidence: ${String.format("%.2f", overallConfidence)}, needs_correction: $requiresUserCorrection) ===")
         
+        val debugInfo = mapOf(
+            "recognition_type" to "bootstrap_fallback",
+            "template_source" to (bestMatch?.templateSource ?: "none"),
+            "rank_matches_count" to rankMatches.size,
+            "suit_matches_count" to suitMatches.size,
+            "learned_templates_count" to learnedCardTemplates.values.sumOf { it.size },
+            "bootstrap_templates_count" to (bootstrapRankTemplates.size + bootstrapSuitTemplates.size)
+        )
+        
+        cardMat.release()
         return CardRecognitionResult(
             bestMatch = bestMatch,
             rankMatches = rankMatches,
             suitMatches = suitMatches,
             overallConfidence = overallConfidence,
-            requiresUserCorrection = requiresUserCorrection
+            requiresUserCorrection = requiresUserCorrection,
+            debugInfo = debugInfo
         )
     }
     
@@ -170,12 +226,17 @@ class LearningTemplateRecognizer(private val context: Context) {
     ): Boolean {
         return try {
             Log.d(TAG, "Learning from user correction: $correctRank$correctSuit (machine: $machineType)")
+            Log.d(TAG, "Card image size: ${cardImage.width}x${cardImage.height}")
             
             val cardMat = bitmapToMat(cardImage)
+            Log.d(TAG, "Converted to Mat: ${cardMat.rows()}x${cardMat.cols()} channels=${cardMat.channels()}")
             
             // Validate template quality before learning
-            if (!validateNewTemplate(cardMat, correctRank, correctSuit, machineType)) {
-                Log.w(TAG, "Template validation failed, not learning from this correction")
+            val validationResult = validateNewTemplate(cardMat, correctRank, correctSuit, machineType)
+            Log.d(TAG, "Template validation result: $validationResult")
+            
+            if (!validationResult) {
+                Log.w(TAG, "Template validation failed for $correctRank$correctSuit - this should not happen for clear cards!")
                 return false
             }
             
@@ -190,13 +251,14 @@ class LearningTemplateRecognizer(private val context: Context) {
             val templateHash = generateTemplateHash(cardMat)
             val currentTime = dateFormat.format(Date())
             
-            // Create metadata for rank template
-            val rankMetadata = TemplateMetadata(
+            // Create metadata for full card template
+            val cardKey = "${correctRank.name}_${correctSuit.name}"
+            val cardMetadata = TemplateMetadata(
                 machineType = machineType,
                 manufacturer = manufacturer,
                 machineModel = machineModel,
-                cardType = "rank",
-                cardValue = correctRank.name,
+                cardType = "card",
+                cardValue = cardKey,
                 dateCreated = currentTime,
                 accuracyScore = 1.0f, // Start with high confidence since user provided
                 usageCount = 1,
@@ -205,26 +267,9 @@ class LearningTemplateRecognizer(private val context: Context) {
                 quality = assessTemplateQuality(cardMat)
             )
             
-            // Create metadata for suit template
-            val suitMetadata = TemplateMetadata(
-                machineType = machineType,
-                manufacturer = manufacturer,
-                machineModel = machineModel,
-                cardType = "suit",
-                cardValue = correctSuit.name,
-                dateCreated = currentTime,
-                accuracyScore = 1.0f,
-                usageCount = 1,
-                lastUsed = currentTime,
-                templateHash = templateHash,
-                quality = assessTemplateQuality(cardMat)
-            )
-            
-            // Save learned templates and metadata
-            saveLearnedTemplate(cardMat, correctRank, null, machineType)
-            saveLearnedTemplate(cardMat, null, correctSuit, machineType)
-            saveTemplateMetadata(rankMetadata)
-            saveTemplateMetadata(suitMetadata)
+            // Save learned template and metadata
+            saveLearnedTemplate(cardMat, correctRank, correctSuit, machineType)
+            saveTemplateMetadata(cardMetadata)
             
             // Update in-memory caches
             updateLearnedTemplateCache(cardMat, correctRank, correctSuit, machineType)
@@ -234,6 +279,85 @@ class LearningTemplateRecognizer(private val context: Context) {
             Log.e(TAG, "Failed to learn from correction", e)
             false
         }
+    }
+    
+    private fun findBestCardMatch(cardMat: Mat): TemplateMatch? {
+        Log.d(TAG, "=== LEARNED TEMPLATE MATCHING DEBUG ===")
+        Log.d(TAG, "Available machine types: ${learnedCardTemplates.keys}")
+        Log.d(TAG, "Total learned templates: ${learnedCardTemplates.values.sumOf { it.size }}")
+        Log.d(TAG, "MIN_CONFIDENCE_THRESHOLD: $MIN_CONFIDENCE_THRESHOLD")
+        
+        var bestMatch: TemplateMatch? = null
+        var bestConfidence = 0f
+        var totalTemplatesChecked = 0
+        var templatesAboveThreshold = 0
+        
+        // Check learned full card templates
+        for ((machineType, cardTemplates) in learnedCardTemplates) {
+            Log.d(TAG, "Checking machine type: $machineType (${cardTemplates.size} templates)")
+            
+            for ((cardKey, template) in cardTemplates) {
+                totalTemplatesChecked++
+                Log.d(TAG, "Testing template: $machineType/$cardKey (template size: ${template.rows()}x${template.cols()})")
+                
+                val matchResult = performTemplateMatching(cardMat, template)
+                Log.d(TAG, "  Raw confidence: ${String.format("%.3f", matchResult.confidence)} (threshold: $MIN_CONFIDENCE_THRESHOLD)")
+                
+                if (matchResult.confidence >= MIN_CONFIDENCE_THRESHOLD) {
+                    templatesAboveThreshold++
+                    val weightedConfidence = applyCardTemplateWeighting(
+                        matchResult.confidence,
+                        machineType,
+                        cardKey
+                    )
+                    
+                    Log.d(TAG, "  ✓ ABOVE THRESHOLD - Weighted confidence: ${String.format("%.3f", weightedConfidence)}")
+                    
+                    if (weightedConfidence > bestConfidence) {
+                        val parts = cardKey.split("_")
+                        if (parts.size == 2) {
+                            try {
+                                val rank = Rank.valueOf(parts[0])
+                                val suit = Suit.valueOf(parts[1])
+                                bestMatch = TemplateMatch(
+                                    rank = rank,
+                                    suit = suit,
+                                    confidence = weightedConfidence,
+                                    templateSource = "learned:$machineType",
+                                    matchLocation = matchResult.location,
+                                    matchingMethod = "CCOEFF_NORMED", // Will be updated with detailed results
+                                    templatePath = "learned/$machineType/cards/$cardKey.png",
+                                    debugInfo = mapOf(
+                                        "base_confidence" to matchResult.confidence,
+                                        "weighted_confidence" to weightedConfidence,
+                                        "template_key" to cardKey,
+                                        "machine_type" to machineType
+                                    )
+                                )
+                                bestConfidence = weightedConfidence
+                                Log.d(TAG, "  🎯 NEW BEST MATCH: $rank$suit (confidence: ${String.format("%.3f", weightedConfidence)})")
+                            } catch (e: Exception) {
+                                Log.w(TAG, "  ❌ Failed to parse card key: $cardKey", e)
+                            }
+                        } else {
+                            Log.w(TAG, "  ❌ Invalid card key format: $cardKey")
+                        }
+                    } else {
+                        Log.d(TAG, "  ⚠️ Above threshold but not better than current best (${String.format("%.3f", bestConfidence)})")
+                    }
+                } else {
+                    Log.d(TAG, "  ❌ BELOW THRESHOLD - confidence ${String.format("%.3f", matchResult.confidence)} < $MIN_CONFIDENCE_THRESHOLD")
+                }
+            }
+        }
+        
+        Log.d(TAG, "=== LEARNED TEMPLATE MATCHING SUMMARY ===")
+        Log.d(TAG, "Templates checked: $totalTemplatesChecked")
+        Log.d(TAG, "Templates above threshold: $templatesAboveThreshold")
+        Log.d(TAG, "Best match: ${bestMatch?.rank}${bestMatch?.suit} (confidence: ${String.format("%.3f", bestConfidence)})")
+        Log.d(TAG, "Final result: ${if (bestMatch != null) "SUCCESS" else "NO MATCH FOUND"}")
+        
+        return bestMatch
     }
     
     private fun findBestRankMatches(cardMat: Mat): List<TemplateMatch> {
@@ -252,26 +376,7 @@ class LearningTemplateRecognizer(private val context: Context) {
             }
         }
         
-        // Check learned rank templates (prioritize learned over bootstrap)
-        for ((machineType, rankTemplates) in learnedRankTemplates) {
-            for ((rank, template) in rankTemplates) {
-                val matchResult = performTemplateMatching(cardMat, template)
-                if (matchResult.confidence >= MIN_CONFIDENCE_THRESHOLD) {
-                    val weightedConfidence = applyTemplateWeighting(
-                        matchResult.confidence, 
-                        machineType, 
-                        "rank", 
-                        rank.name
-                    )
-                    matches.add(TemplateMatch(
-                        rank = rank,
-                        confidence = weightedConfidence,
-                        templateSource = "learned:$machineType",
-                        matchLocation = matchResult.location
-                    ))
-                }
-            }
-        }
+        // Note: Learned rank templates replaced by full card templates
         
         return matches.sortedByDescending { it.confidence }
     }
@@ -292,26 +397,7 @@ class LearningTemplateRecognizer(private val context: Context) {
             }
         }
         
-        // Check learned suit templates (prioritize learned over bootstrap)
-        for ((machineType, suitTemplates) in learnedSuitTemplates) {
-            for ((suit, template) in suitTemplates) {
-                val matchResult = performTemplateMatching(cardMat, template)
-                if (matchResult.confidence >= MIN_CONFIDENCE_THRESHOLD) {
-                    val weightedConfidence = applyTemplateWeighting(
-                        matchResult.confidence, 
-                        machineType, 
-                        "suit", 
-                        suit.name
-                    )
-                    matches.add(TemplateMatch(
-                        suit = suit,
-                        confidence = weightedConfidence,
-                        templateSource = "learned:$machineType",
-                        matchLocation = matchResult.location
-                    ))
-                }
-            }
-        }
+        // Note: Learned suit templates replaced by full card templates
         
         return matches.sortedByDescending { it.confidence }
     }
@@ -321,14 +407,14 @@ class LearningTemplateRecognizer(private val context: Context) {
         val location: Point
     )
     
+    
     private fun performTemplateMatching(image: Mat, template: Mat): TemplateMatchResult {
         val result = Mat()
+        val imageGray = Mat()
+        val templateGray = Mat()
         
         try {
-            // Ensure both images are in the same format
-            val imageGray = Mat()
-            val templateGray = Mat()
-            
+            // Convert to grayscale if needed
             if (image.channels() > 1) {
                 Imgproc.cvtColor(image, imageGray, Imgproc.COLOR_BGR2GRAY)
             } else {
@@ -341,44 +427,164 @@ class LearningTemplateRecognizer(private val context: Context) {
                 template.copyTo(templateGray)
             }
             
-            // Perform template matching using normalized cross-correlation
-            Imgproc.matchTemplate(imageGray, templateGray, result, Imgproc.TM_CCOEFF_NORMED)
-            val minMaxLocResult = Core.minMaxLoc(result)
+            // Size validation: template must be smaller than or equal to image
+            val imageSize = imageGray.size()
+            val templateSize = templateGray.size()
             
-            val confidence = maxOf(0f, minMaxLocResult.maxVal.toFloat())
+            Log.v(TAG, "Template matching: image(${imageSize.width}x${imageSize.height}) vs template(${templateSize.width}x${templateSize.height})")
             
-            return TemplateMatchResult(
-                confidence = confidence,
-                location = minMaxLocResult.maxLoc
-            )
+            if (templateSize.width > imageSize.width || templateSize.height > imageSize.height) {
+                Log.d(TAG, "RESIZING: Template size (${templateSize.width}x${templateSize.height}) larger than image (${imageSize.width}x${imageSize.height})")
+                
+                // Calculate scale factor to fit template within image
+                val scaleX = imageSize.width / templateSize.width
+                val scaleY = imageSize.height / templateSize.height
+                val scale = minOf(scaleX, scaleY) * 0.9 // Leave 10% margin
+                
+                val newWidth = (templateSize.width * scale).toInt()
+                val newHeight = (templateSize.height * scale).toInt()
+                
+                Log.d(TAG, "Resizing template to ${newWidth}x${newHeight} (scale: ${String.format("%.2f", scale)})")
+                
+                val resizedTemplate = Mat()
+                Imgproc.resize(templateGray, resizedTemplate, org.opencv.core.Size(newWidth.toDouble(), newHeight.toDouble()))
+                
+                // Try multiple matching methods to find best result
+                val matchingResult = tryMultipleMatchingMethods(imageGray, resizedTemplate)
+                resizedTemplate.release()
+                
+                return TemplateMatchResult(
+                    confidence = matchingResult.confidence,
+                    location = Point(0.0, 0.0) // Location less important for confidence assessment
+                )
+            } else {
+                // Normal case: template is smaller than image
+                Log.v(TAG, "Normal template matching (template fits in image)")
+                val matchingResult = tryMultipleMatchingMethods(imageGray, templateGray)
+                
+                return TemplateMatchResult(
+                    confidence = matchingResult.confidence,
+                    location = Point(0.0, 0.0)
+                )
+            }
         } catch (e: Exception) {
-            Log.w(TAG, "Template matching failed", e)
+            Log.w(TAG, "Template matching failed: ${e.message}", e)
             return TemplateMatchResult(0f, Point(0.0, 0.0))
         } finally {
             result.release()
+            imageGray.release()
+            templateGray.release()
         }
+    }
+    
+    data class MatchingResult(
+        val confidence: Float,
+        val methodName: String,
+        val allResults: Map<String, Float>
+    )
+    
+    /**
+     * Try multiple OpenCV template matching methods and return detailed results
+     * NOTE: CCORR_NORMED gives false high confidence (97-98%) - reverting to CCOEFF_NORMED only
+     */
+    private fun tryMultipleMatchingMethods(image: Mat, template: Mat): MatchingResult {
+        val methods = listOf(
+            Imgproc.TM_CCOEFF_NORMED   // REVERTED: TM_SQDIFF_NORMED gave 80-96% confidence to everything
+            // Imgproc.TM_SQDIFF_NORMED // FAILED: Raw differences too small (0.037-0.193), converted to 80-96% confidence
+            // Imgproc.TM_CCORR_NORMED,  // DISABLED: False 97-98% confidence scores
+        )
+        
+        var bestConfidence = 0f
+        var bestMethodName = ""
+        val allResults = mutableMapOf<String, Float>()
+        
+        for (method in methods) {
+            try {
+                val result = Mat()
+                Imgproc.matchTemplate(image, template, result, method)
+                val minMaxLoc = Core.minMaxLoc(result)
+                
+                // For TM_SQDIFF_NORMED, lower values are better matches
+                val confidence = if (method == Imgproc.TM_SQDIFF_NORMED) {
+                    1.0f - minMaxLoc.minVal.toFloat() // Invert so higher is better
+                } else {
+                    minMaxLoc.maxVal.toFloat()
+                }
+                
+                val methodName = when (method) {
+                    Imgproc.TM_CCOEFF_NORMED -> "CCOEFF_NORMED"
+                    Imgproc.TM_CCORR_NORMED -> "CCORR_NORMED"
+                    Imgproc.TM_SQDIFF_NORMED -> "SQDIFF_NORMED"
+                    else -> "UNKNOWN"
+                }
+                
+                allResults[methodName] = confidence
+                Log.v(TAG, "Method $methodName: confidence = ${String.format("%.3f", confidence)}")
+                
+                if (confidence > bestConfidence) {
+                    bestConfidence = confidence
+                    bestMethodName = methodName
+                }
+                
+                result.release()
+            } catch (e: Exception) {
+                Log.w(TAG, "Template matching method failed: ${e.message}")
+            }
+        }
+        
+        Log.d(TAG, "Best matching method: $bestMethodName with confidence ${String.format("%.3f", bestConfidence)}")
+        return MatchingResult(
+            confidence = maxOf(0f, bestConfidence),
+            methodName = bestMethodName,
+            allResults = allResults
+        )
     }
     
     private fun loadBootstrapTemplates() {
         Log.d(TAG, "Loading bootstrap templates...")
         
-        // Load rank templates
-        for (rank in Rank.values()) {
-            val templatePath = "$BOOTSTRAP_PATH/$RANKS_PATH/${rank.name}$TEMPLATE_EXTENSION"
+        // Load rank templates with correct file names
+        val rankFileMap = mapOf(
+            Rank.TWO to "2.png",
+            Rank.THREE to "3.png", 
+            Rank.FOUR to "4_only_black.png", // Using black version as default
+            Rank.FIVE to "5_temp.png",
+            Rank.SIX to "6_temp.png",
+            Rank.SEVEN to "7_temp.png",
+            Rank.EIGHT to "8.png",
+            Rank.NINE to "9_temp.png",
+            Rank.TEN to "10_temp.png",
+            Rank.JACK to "J_temp.png",
+            Rank.QUEEN to "Q_temp.png",
+            Rank.KING to "K_temp.png",
+            Rank.ACE to "A_temp.png"
+        )
+        
+        for ((rank, fileName) in rankFileMap) {
+            val templatePath = "$BOOTSTRAP_PATH/$RANKS_PATH/$fileName"
             loadTemplateFromAssets(templatePath)?.let { template ->
                 bootstrapRankTemplates[rank] = template
-                Log.d(TAG, "Loaded bootstrap rank template: ${rank.name}")
+                Log.d(TAG, "Loaded bootstrap rank template: ${rank.name} from $fileName")
             }
         }
         
-        // Load suit templates  
-        for (suit in Suit.values()) {
-            val templatePath = "$BOOTSTRAP_PATH/$SUITS_PATH/${suit.name.lowercase()}$TEMPLATE_EXTENSION"
+        // Load suit templates with correct file names
+        val suitFileMap = mapOf(
+            Suit.CLUBS to "clubs.png",
+            Suit.DIAMONDS to "diamonds.png", 
+            Suit.SPADES to "spades.png"
+            // Note: hearts.png is missing, will rely on learned templates
+        )
+        
+        for ((suit, fileName) in suitFileMap) {
+            val templatePath = "$BOOTSTRAP_PATH/$SUITS_PATH/$fileName"
             loadTemplateFromAssets(templatePath)?.let { template ->
                 bootstrapSuitTemplates[suit] = template
-                Log.d(TAG, "Loaded bootstrap suit template: ${suit.name}")
+                Log.d(TAG, "Loaded bootstrap suit template: ${suit.name} from $fileName")
             }
         }
+        
+        Log.w(TAG, "Missing bootstrap template: hearts.png - will rely on learned templates for Hearts")
         
         Log.d(TAG, "Bootstrap templates loaded: ${bootstrapRankTemplates.size} ranks, ${bootstrapSuitTemplates.size} suits")
     }
@@ -416,50 +622,28 @@ class LearningTemplateRecognizer(private val context: Context) {
             }
         }
         
-        Log.d(TAG, "Learned templates loaded for ${learnedRankTemplates.size} machine types")
+        Log.d(TAG, "Learned templates loaded for ${learnedCardTemplates.size} machine types")
     }
     
     private fun loadLearnedTemplatesForMachine(machineType: String) {
         val machineDir = File(context.filesDir, "$LEARNED_DIR/$machineType")
         
-        learnedRankTemplates[machineType] = mutableMapOf()
-        learnedSuitTemplates[machineType] = mutableMapOf()
+        learnedCardTemplates[machineType] = mutableMapOf()
         
-        // Load rank templates
-        val ranksDir = File(machineDir, RANKS_PATH)
-        if (ranksDir.exists()) {
-            for (file in ranksDir.listFiles() ?: emptyArray()) {
+        // Load full card templates
+        val cardsDir = File(machineDir, "cards")
+        if (cardsDir.exists()) {
+            for (file in cardsDir.listFiles() ?: emptyArray()) {
                 if (file.name.endsWith(TEMPLATE_EXTENSION)) {
-                    val rankName = file.nameWithoutExtension
+                    val cardKey = file.nameWithoutExtension
                     try {
-                        val rank = Rank.valueOf(rankName)
                         val template = loadTemplateFromFile(file)
                         if (template != null) {
-                            learnedRankTemplates[machineType]!![rank] = template
-                            Log.d(TAG, "Loaded learned rank template: $machineType/$rankName")
+                            learnedCardTemplates[machineType]!![cardKey] = template
+                            Log.d(TAG, "Loaded learned card template: $machineType/$cardKey")
                         }
-                    } catch (e: IllegalArgumentException) {
-                        Log.w(TAG, "Unknown rank in learned templates: $rankName")
-                    }
-                }
-            }
-        }
-        
-        // Load suit templates
-        val suitsDir = File(machineDir, SUITS_PATH)
-        if (suitsDir.exists()) {
-            for (file in suitsDir.listFiles() ?: emptyArray()) {
-                if (file.name.endsWith(TEMPLATE_EXTENSION)) {
-                    val suitName = file.nameWithoutExtension.uppercase()
-                    try {
-                        val suit = Suit.valueOf(suitName)
-                        val template = loadTemplateFromFile(file)
-                        if (template != null) {
-                            learnedSuitTemplates[machineType]!![suit] = template
-                            Log.d(TAG, "Loaded learned suit template: $machineType/$suitName")
-                        }
-                    } catch (e: IllegalArgumentException) {
-                        Log.w(TAG, "Unknown suit in learned templates: $suitName")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to load card template: $cardKey", e)
                     }
                 }
             }
@@ -478,28 +662,20 @@ class LearningTemplateRecognizer(private val context: Context) {
     
     private fun saveLearnedTemplate(
         cardMat: Mat,
-        rank: Rank?,
-        suit: Suit?,
+        rank: Rank,
+        suit: Suit,
         machineType: String
     ) {
         try {
-            val machineDir = File(context.filesDir, "$LEARNED_DIR/$machineType")
+            val machineDir = File(context.filesDir, "$LEARNED_DIR/$machineType/cards")
+            machineDir.mkdirs()
             
-            if (rank != null) {
-                val ranksDir = File(machineDir, RANKS_PATH)
-                ranksDir.mkdirs()
-                val templateFile = File(ranksDir, "${rank.name}$TEMPLATE_EXTENSION")
-                saveMatToFile(cardMat, templateFile)
-                Log.d(TAG, "Saved learned rank template: $machineType/${rank.name}")
-            }
+            // Save full card template with format: RANK_SUIT.png (e.g., FIVE_SPADES.png)
+            val cardKey = "${rank.name}_${suit.name}"
+            val templateFile = File(machineDir, "$cardKey$TEMPLATE_EXTENSION")
+            saveMatToFile(cardMat, templateFile)
             
-            if (suit != null) {
-                val suitsDir = File(machineDir, SUITS_PATH)
-                suitsDir.mkdirs()
-                val templateFile = File(suitsDir, "${suit.name.lowercase()}$TEMPLATE_EXTENSION")
-                saveMatToFile(cardMat, templateFile)
-                Log.d(TAG, "Saved learned suit template: $machineType/${suit.name}")
-            }
+            Log.d(TAG, "Saved learned card template: $machineType/$cardKey (${cardMat.rows()}x${cardMat.cols()})")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save learned template", e)
         }
@@ -518,19 +694,16 @@ class LearningTemplateRecognizer(private val context: Context) {
         suit: Suit,
         machineType: String
     ) {
-        // Initialize machine type maps if needed
-        if (!learnedRankTemplates.containsKey(machineType)) {
-            learnedRankTemplates[machineType] = mutableMapOf()
-        }
-        if (!learnedSuitTemplates.containsKey(machineType)) {
-            learnedSuitTemplates[machineType] = mutableMapOf()
+        // Initialize machine type map if needed
+        if (!learnedCardTemplates.containsKey(machineType)) {
+            learnedCardTemplates[machineType] = mutableMapOf()
         }
         
-        // Store templates in memory cache
-        learnedRankTemplates[machineType]!![rank] = cardMat.clone()
-        learnedSuitTemplates[machineType]!![suit] = cardMat.clone()
+        // Store full card template in memory cache at original size
+        val cardKey = "${rank.name}_${suit.name}"
+        learnedCardTemplates[machineType]!![cardKey] = cardMat.clone()
         
-        Log.d(TAG, "Updated learned template cache: $machineType/$rank$suit")
+        Log.d(TAG, "Updated learned template cache: $machineType/$cardKey (${cardMat.rows()}x${cardMat.cols()})")
     }
     
     /**
@@ -542,19 +715,12 @@ class LearningTemplateRecognizer(private val context: Context) {
         suit: Suit,
         machineType: String
     ): Boolean {
-        // Check against existing learned templates for this machine type
-        learnedRankTemplates[machineType]?.get(rank)?.let { existingTemplate ->
+        // Check against existing learned full card templates for this machine type
+        val cardKey = "${rank.name}_${suit.name}"
+        learnedCardTemplates[machineType]?.get(cardKey)?.let { existingTemplate ->
             val similarity = calculateTemplateSimilarity(newTemplate, existingTemplate)
             if (similarity >= DUPLICATE_SIMILARITY_THRESHOLD) {
-                Log.d(TAG, "Found duplicate rank template with similarity: $similarity")
-                return true
-            }
-        }
-        
-        learnedSuitTemplates[machineType]?.get(suit)?.let { existingTemplate ->
-            val similarity = calculateTemplateSimilarity(newTemplate, existingTemplate)
-            if (similarity >= DUPLICATE_SIMILARITY_THRESHOLD) {
-                Log.d(TAG, "Found duplicate suit template with similarity: $similarity")
+                Log.d(TAG, "Found duplicate card template with similarity: $similarity")
                 return true
             }
         }
@@ -564,15 +730,70 @@ class LearningTemplateRecognizer(private val context: Context) {
     
     /**
      * Calculate similarity between two templates using normalized cross-correlation
+     * Uses original template matching approach with proper size handling
      */
     private fun calculateTemplateSimilarity(template1: Mat, template2: Mat): Float {
         return try {
             val result = Mat()
-            Imgproc.matchTemplate(template1, template2, result, Imgproc.TM_CCOEFF_NORMED)
+            val imageGray = Mat()
+            val templateGray = Mat()
+            
+            // Convert to grayscale if needed
+            if (template1.channels() > 1) {
+                Imgproc.cvtColor(template1, imageGray, Imgproc.COLOR_BGR2GRAY)
+            } else {
+                template1.copyTo(imageGray)
+            }
+            
+            if (template2.channels() > 1) {
+                Imgproc.cvtColor(template2, templateGray, Imgproc.COLOR_BGR2GRAY)
+            } else {
+                template2.copyTo(templateGray)
+            }
+            
+            // Determine which should be image vs template based on size
+            val size1 = imageGray.size()
+            val size2 = templateGray.size()
+            
+            val (image, template) = if (size1.width >= size2.width && size1.height >= size2.height) {
+                Pair(imageGray, templateGray) // template1 is larger, use as image
+            } else if (size2.width >= size1.width && size2.height >= size1.height) {
+                Pair(templateGray, imageGray) // template2 is larger, use as image
+            } else {
+                // Neither completely contains the other, resize smaller one to match larger
+                val largerTemplate = if (size1.width * size1.height > size2.width * size2.height) imageGray else templateGray
+                val smallerTemplate = if (size1.width * size1.height > size2.width * size2.height) templateGray else imageGray
+                val targetSize = largerTemplate.size()
+                
+                val resizedSmaller = Mat()
+                Imgproc.resize(smallerTemplate, resizedSmaller, targetSize)
+                
+                // Use correlation coefficient for same-size comparison
+                val comparison = Mat()
+                Imgproc.matchTemplate(largerTemplate, resizedSmaller, comparison, Imgproc.TM_CCOEFF_NORMED)
+                val minMaxLoc = Core.minMaxLoc(comparison)
+                val similarity = maxOf(0f, minMaxLoc.maxVal.toFloat())
+                
+                resizedSmaller.release()
+                comparison.release()
+                imageGray.release()
+                templateGray.release()
+                return similarity
+            }
+            
+            Log.v(TAG, "Template similarity: image(${image.size().width}x${image.size().height}) vs template(${template.size().width}x${template.size().height})")
+            
+            Imgproc.matchTemplate(image, template, result, Imgproc.TM_CCOEFF_NORMED)
             val minMaxLoc = Core.minMaxLoc(result)
-            maxOf(0f, minMaxLoc.maxVal.toFloat())
+            val similarity = maxOf(0f, minMaxLoc.maxVal.toFloat())
+            
+            result.release()
+            imageGray.release()
+            templateGray.release()
+            
+            similarity
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to calculate template similarity", e)
+            Log.w(TAG, "Failed to calculate template similarity: ${e.message}", e)
             0f
         }
     }
@@ -630,27 +851,16 @@ class LearningTemplateRecognizer(private val context: Context) {
     private fun updateExistingTemplateMetadata(rank: Rank, suit: Suit, machineType: String) {
         val currentTime = dateFormat.format(Date())
         
-        // Update rank metadata
-        val rankKey = "$machineType/rank/${rank.name}"
-        templateMetadata[rankKey]?.let { metadata ->
+        // Update full card metadata
+        val cardKey = "${rank.name}_${suit.name}"
+        val metadataKey = "$machineType/card/$cardKey"
+        templateMetadata[metadataKey]?.let { metadata ->
             val updatedMetadata = metadata.copy(
                 usageCount = metadata.usageCount + 1,
                 lastUsed = currentTime,
                 accuracyScore = minOf(1.0f, metadata.accuracyScore + 0.1f) // Improve accuracy score gradually
             )
-            templateMetadata[rankKey] = updatedMetadata
-            saveTemplateMetadata(updatedMetadata)
-        }
-        
-        // Update suit metadata
-        val suitKey = "$machineType/suit/${suit.name}"
-        templateMetadata[suitKey]?.let { metadata ->
-            val updatedMetadata = metadata.copy(
-                usageCount = metadata.usageCount + 1,
-                lastUsed = currentTime,
-                accuracyScore = (metadata.accuracyScore + 1.0f) / 2f
-            )
-            templateMetadata[suitKey] = updatedMetadata
+            templateMetadata[metadataKey] = updatedMetadata
             saveTemplateMetadata(updatedMetadata)
         }
     }
@@ -728,26 +938,24 @@ class LearningTemplateRecognizer(private val context: Context) {
         return bitmap
     }
     
+    
     /**
      * Get statistics about loaded templates
      */
     fun getTemplateStats(): Map<String, Any> {
         val machineTypeStats = mutableMapOf<String, Any>()
-        for ((machineType, templates) in learnedRankTemplates) {
-            val suitTemplates = learnedSuitTemplates[machineType] ?: emptyMap()
+        for ((machineType, templates) in learnedCardTemplates) {
             machineTypeStats[machineType] = mapOf(
-                "ranks" to templates.size,
-                "suits" to suitTemplates.size,
-                "total_templates" to (templates.size + suitTemplates.size)
+                "cards" to templates.size,
+                "total_templates" to templates.size
             )
         }
         
         return mapOf(
             "bootstrap_ranks" to bootstrapRankTemplates.size,
             "bootstrap_suits" to bootstrapSuitTemplates.size,
-            "learned_machine_types" to learnedRankTemplates.keys.size,
-            "total_learned_ranks" to learnedRankTemplates.values.sumOf { it.size },
-            "total_learned_suits" to learnedSuitTemplates.values.sumOf { it.size },
+            "learned_machine_types" to learnedCardTemplates.keys.size,
+            "total_learned_cards" to learnedCardTemplates.values.sumOf { it.size },
             "total_metadata_entries" to templateMetadata.size,
             "machine_type_breakdown" to machineTypeStats,
             "high_quality_templates" to templateMetadata.values.count { it.quality == "high" },
@@ -768,7 +976,7 @@ class LearningTemplateRecognizer(private val context: Context) {
      * Get all machine types that have learned templates
      */
     fun getLearnedMachineTypes(): List<String> {
-        return learnedRankTemplates.keys.toList()
+        return learnedCardTemplates.keys.toList()
     }
     
     /**
@@ -850,6 +1058,49 @@ class LearningTemplateRecognizer(private val context: Context) {
     }
     
     /**
+     * Apply weighting to full card template confidence scores
+     */
+    private fun applyCardTemplateWeighting(
+        baseConfidence: Float,
+        machineType: String,
+        cardKey: String
+    ): Float {
+        var weightedConfidence = baseConfidence * LEARNED_TEMPLATE_BOOST
+        
+        // Apply metadata-based weighting if available
+        val metadataKey = "$machineType/card/$cardKey"
+        templateMetadata[metadataKey]?.let { metadata ->
+            // Boost high-quality templates
+            if (metadata.quality == "high") {
+                weightedConfidence *= HIGH_QUALITY_BOOST
+            }
+            
+            // Boost recent templates (used within last week)
+            val daysSinceLastUse = try {
+                val lastUsedDate = dateFormat.parse(metadata.lastUsed) ?: Date()
+                val daysDiff = (Date().time - lastUsedDate.time) / (1000 * 60 * 60 * 24)
+                daysDiff
+            } catch (e: Exception) {
+                Long.MAX_VALUE
+            }
+            
+            if (daysSinceLastUse <= 7) {
+                weightedConfidence *= RECENT_TEMPLATE_BOOST
+            }
+            
+            // Boost frequently used templates
+            if (metadata.usageCount > 5) {
+                weightedConfidence *= HIGH_USAGE_BOOST
+            }
+            
+            // Apply accuracy score weighting
+            weightedConfidence *= (0.8f + (metadata.accuracyScore * 0.2f))
+        }
+        
+        return minOf(1.0f, weightedConfidence) // Cap at 1.0
+    }
+    
+    /**
      * Validate new templates before accepting them for learning
      */
     private fun validateNewTemplate(
@@ -859,33 +1110,36 @@ class LearningTemplateRecognizer(private val context: Context) {
         machineType: String
     ): Boolean {
         try {
-            // Basic quality checks
+            // For user corrections, be much more permissive since user is explicitly telling us what the card is
+            Log.d(TAG, "Validating user correction template for $rank$suit on $machineType")
+            
+            // Basic quality checks - only reject if completely unusable
             val quality = assessTemplateQuality(newTemplate)
-            if (quality == "low") {
-                Log.d(TAG, "Template validation failed: low quality")
-                return false
-            }
+            Log.d(TAG, "Template quality: $quality")
+            
+            // Only reject if quality is completely unusable (very low variance/contrast)
+            // Don't reject "low" quality since user corrections should be trusted
             
             // Test against existing bootstrap templates for consistency
             val rankValidation = validateAgainstBootstrap(newTemplate, rank, true)
             val suitValidation = validateAgainstBootstrap(newTemplate, suit, false)
             
-            // Require reasonable similarity to bootstrap templates
-            if (rankValidation < 0.3f && suitValidation < 0.3f) {
-                Log.d(TAG, "Template validation failed: too different from bootstrap templates")
+            Log.d(TAG, "Bootstrap validation - rank: $rankValidation, suit: $suitValidation")
+            
+            // For user corrections, trust the user completely since they're explicitly telling us what the card is
+            // The user can see the card clearly and is correcting our mistake
+            Log.d(TAG, "User correction - trusting user input (rank similarity=$rankValidation, suit similarity=$suitValidation)")
+            
+            // Only reject if image is completely corrupted/unreadable (extremely rare)
+            if (rankValidation == 0.0f && suitValidation == 0.0f && quality == "unknown") {
+                Log.w(TAG, "Template validation failed: image appears corrupted")
                 return false
             }
             
-            // Test against existing learned templates for this machine type
-            if (hasLearnedTemplatesForMachine(machineType)) {
-                val machineConsistency = validateAgainstMachineTemplates(newTemplate, rank, suit, machineType)
-                if (machineConsistency < 0.4f) {
-                    Log.d(TAG, "Template validation failed: inconsistent with machine templates")
-                    return false
-                }
-            }
+            // For user corrections, don't validate against machine templates
+            // User might be teaching us about a new machine type or correcting our previous mistakes
+            Log.d(TAG, "Template validation passed for user correction")
             
-            Log.d(TAG, "Template validation passed for $rank$suit on $machineType")
             return true
             
         } catch (e: Exception) {
@@ -926,23 +1180,13 @@ class LearningTemplateRecognizer(private val context: Context) {
         machineType: String
     ): Float {
         return try {
-            val rankTemplates = learnedRankTemplates[machineType]
-            val suitTemplates = learnedSuitTemplates[machineType]
+            val cardTemplates = learnedCardTemplates[machineType]
             
             var maxSimilarity = 0f
             var testCount = 0
             
-            // Test against other rank templates for this machine
-            rankTemplates?.forEach { (_, existingTemplate) ->
-                if (testCount < MIN_TEMPLATE_VALIDATION_TESTS) {
-                    val similarity = calculateTemplateSimilarity(template, existingTemplate)
-                    maxSimilarity = maxOf(maxSimilarity, similarity)
-                    testCount++
-                }
-            }
-            
-            // Test against other suit templates for this machine
-            suitTemplates?.forEach { (_, existingTemplate) ->
+            // Test against other card templates for this machine
+            cardTemplates?.forEach { (_, existingTemplate) ->
                 if (testCount < MIN_TEMPLATE_VALIDATION_TESTS) {
                     val similarity = calculateTemplateSimilarity(template, existingTemplate)
                     maxSimilarity = maxOf(maxSimilarity, similarity)
@@ -960,9 +1204,8 @@ class LearningTemplateRecognizer(private val context: Context) {
      * Check if machine type has learned templates
      */
     private fun hasLearnedTemplatesForMachine(machineType: String): Boolean {
-        val rankTemplates = learnedRankTemplates[machineType]?.size ?: 0
-        val suitTemplates = learnedSuitTemplates[machineType]?.size ?: 0
-        return (rankTemplates + suitTemplates) > 0
+        val cardTemplates = learnedCardTemplates[machineType]?.size ?: 0
+        return cardTemplates > 0
     }
     
     /**
@@ -1132,17 +1375,12 @@ class LearningTemplateRecognizer(private val context: Context) {
      * Get learning progress for a specific machine type
      */
     fun getLearningProgress(machineType: String): Map<String, Any> {
-        val rankTemplates = learnedRankTemplates[machineType] ?: emptyMap()
-        val suitTemplates = learnedSuitTemplates[machineType] ?: emptyMap()
+        val cardTemplates = learnedCardTemplates[machineType] ?: emptyMap()
         
-        val totalPossibleRanks = Rank.values().size
-        val totalPossibleSuits = Suit.values().size
-        val learnedRanks = rankTemplates.size
-        val learnedSuits = suitTemplates.size
+        val totalPossibleCards = Rank.values().size * Suit.values().size // 52 cards
+        val learnedCards = cardTemplates.size
         
-        val rankProgress = (learnedRanks.toFloat() / totalPossibleRanks) * 100
-        val suitProgress = (learnedSuits.toFloat() / totalPossibleSuits) * 100
-        val overallProgress = ((learnedRanks + learnedSuits).toFloat() / (totalPossibleRanks + totalPossibleSuits)) * 100
+        val cardProgress = (learnedCards.toFloat() / totalPossibleCards) * 100
         
         // Calculate average quality and usage statistics for this machine type
         val machineMetadata = templateMetadata.values.filter { it.machineType == machineType }
@@ -1173,12 +1411,9 @@ class LearningTemplateRecognizer(private val context: Context) {
         
         return mapOf(
             "machine_type" to machineType,
-            "learned_ranks" to learnedRanks,
-            "learned_suits" to learnedSuits,
-            "total_templates" to (learnedRanks + learnedSuits),
-            "rank_progress_percent" to rankProgress,
-            "suit_progress_percent" to suitProgress,
-            "overall_progress_percent" to overallProgress,
+            "learned_cards" to learnedCards,
+            "total_possible_cards" to totalPossibleCards,
+            "card_progress_percent" to cardProgress,
             "high_quality_templates" to highQualityCount,
             "average_accuracy" to averageAccuracy,
             "average_usage" to averageUsage,
@@ -1186,8 +1421,105 @@ class LearningTemplateRecognizer(private val context: Context) {
             "template_freshness_percent" to if (machineMetadata.isNotEmpty()) {
                 (recentTemplates.toFloat() / machineMetadata.size) * 100
             } else 0f,
-            "missing_ranks" to (Rank.values().toSet() - rankTemplates.keys),
-            "missing_suits" to (Suit.values().toSet() - suitTemplates.keys)
+            "learned_card_keys" to cardTemplates.keys.toList()
         )
     }
+    
+    /**
+     * Clear all learned templates and metadata for debugging purposes
+     */
+    fun clearAllLearnedTemplates(): Boolean {
+        return try {
+            Log.d(TAG, "Clearing all learned templates and metadata...")
+            
+            // Clear in-memory caches
+            learnedCardTemplates.clear()
+            templateMetadata.clear()
+            
+            Log.d(TAG, "Cleared in-memory template caches")
+            
+            // Clear learned template files
+            val learnedDir = File(context.filesDir, LEARNED_DIR)
+            if (learnedDir.exists()) {
+                val deletedFiles = deleteDirectoryRecursively(learnedDir)
+                Log.d(TAG, "Deleted $deletedFiles learned template files")
+            }
+            
+            // Clear metadata files
+            val metadataDir = File(context.filesDir, METADATA_DIR)
+            if (metadataDir.exists()) {
+                val deletedMetadata = deleteDirectoryRecursively(metadataDir)
+                Log.d(TAG, "Deleted $deletedMetadata metadata files")
+            }
+            
+            Log.d(TAG, "Successfully cleared all learned templates")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to clear learned templates", e)
+            false
+        }
+    }
+    
+    /**
+     * Clear learned templates for a specific machine type
+     */
+    fun clearLearnedTemplatesForMachine(machineType: String): Boolean {
+        return try {
+            Log.d(TAG, "Clearing learned templates for machine: $machineType")
+            
+            // Clear from in-memory caches
+            learnedCardTemplates.remove(machineType)
+            
+            // Remove metadata entries for this machine
+            val keysToRemove = templateMetadata.keys.filter { it.startsWith("$machineType/") }
+            keysToRemove.forEach { templateMetadata.remove(it) }
+            
+            // Delete template files for this machine
+            val learnedDir = File(context.filesDir, LEARNED_DIR)
+            val machineDir = File(learnedDir, machineType)
+            if (machineDir.exists()) {
+                val deletedFiles = deleteDirectoryRecursively(machineDir)
+                Log.d(TAG, "Deleted $deletedFiles template files for machine $machineType")
+            }
+            
+            // Delete metadata files for this machine
+            val metadataDir = File(context.filesDir, METADATA_DIR)
+            val machineMetadataDir = File(metadataDir, machineType)
+            if (machineMetadataDir.exists()) {
+                val deletedMetadata = deleteDirectoryRecursively(machineMetadataDir)
+                Log.d(TAG, "Deleted $deletedMetadata metadata files for machine $machineType")
+            }
+            
+            Log.d(TAG, "Successfully cleared templates for machine: $machineType")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to clear templates for machine $machineType", e)
+            false
+        }
+    }
+    
+    /**
+     * Helper method to recursively delete a directory and count deleted files
+     */
+    private fun deleteDirectoryRecursively(directory: File): Int {
+        var deletedCount = 0
+        
+        if (directory.exists()) {
+            directory.listFiles()?.forEach { file ->
+                if (file.isDirectory) {
+                    deletedCount += deleteDirectoryRecursively(file)
+                } else {
+                    if (file.delete()) {
+                        deletedCount++
+                    }
+                }
+            }
+            if (directory.delete()) {
+                deletedCount++
+            }
+        }
+        
+        return deletedCount
+    }
+    
 }

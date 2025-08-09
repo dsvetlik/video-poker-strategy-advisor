@@ -113,13 +113,15 @@ class CardDisplayView @JvmOverloads constructor(
         binding.holdIndicator.visibility = if (isHold) VISIBLE else GONE
         binding.discardIndicator.visibility = if (isDiscard) VISIBLE else GONE
         
-        // Always show confidence indicators unless explicitly in hold/discard mode
-        if (!showHoldDiscard && confidence > 0f) {
-            binding.confidenceContainer.visibility = VISIBLE
-            binding.confidenceIcon.visibility = VISIBLE
-        } else if (showHoldDiscard) {
+        // Show confidence indicators when not in hold/discard mode and confidence is set
+        if (showHoldDiscard) {
+            // Hide confidence when showing hold/discard
             binding.confidenceContainer.visibility = GONE
             binding.confidenceIcon.visibility = GONE
+        } else {
+            // Always show confidence indicators when not in hold/discard mode
+            binding.confidenceContainer.visibility = VISIBLE
+            binding.confidenceIcon.visibility = VISIBLE
         }
         
         // Add visual emphasis for hold/discard states
@@ -142,9 +144,6 @@ class CardDisplayView @JvmOverloads constructor(
     }
     
     private fun updateConfidenceDisplay() {
-        // Always show confidence container when confidence is set
-        binding.confidenceContainer.visibility = VISIBLE
-        
         // Update confidence badge
         val confidencePercent = (confidence * 100).toInt()
         binding.confidenceBadge.text = "$confidencePercent%"
@@ -153,7 +152,6 @@ class CardDisplayView @JvmOverloads constructor(
         when {
             confidence >= 0.8f -> {
                 // High confidence - green check icon
-                binding.confidenceIcon.visibility = VISIBLE
                 binding.confidenceIcon.setImageResource(R.drawable.ic_check_circle)
                 binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, android.R.color.holo_green_dark))
                 binding.fixButton.visibility = GONE
@@ -161,7 +159,6 @@ class CardDisplayView @JvmOverloads constructor(
             }
             confidence >= 0.6f -> {
                 // Medium confidence - orange warning icon
-                binding.confidenceIcon.visibility = VISIBLE
                 binding.confidenceIcon.setImageResource(R.drawable.ic_warning_circle)
                 binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, android.R.color.holo_orange_dark))
                 binding.fixButton.visibility = GONE
@@ -169,7 +166,6 @@ class CardDisplayView @JvmOverloads constructor(
             }
             else -> {
                 // Low confidence - red warning icon + Fix button
-                binding.confidenceIcon.visibility = VISIBLE
                 binding.confidenceIcon.setImageResource(R.drawable.ic_warning_circle)
                 binding.confidenceIcon.setColorFilter(ContextCompat.getColor(context, android.R.color.holo_red_dark))
                 binding.fixButton.visibility = VISIBLE
@@ -177,7 +173,7 @@ class CardDisplayView @JvmOverloads constructor(
             }
         }
         
-        // Don't show confidence indicators during hold/discard selection
+        // Update overall visibility based on hold/discard state
         updateIndicators()
     }
 
