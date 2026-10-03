@@ -72,7 +72,21 @@ Still open:
 - **Pay tables are matched by full house / flush only.** Enough for the presets, but e.g.
   9/6/4 Double Bonus (straight pays 4) would be taken for 9/6/5. Reading the full pay table
   from the photo would fix this and unlock arbitrary tables.
-- The game chooser and the no-advice state have not been looked at on the phone yet.
+- **The model may not report the pay table numbers.** On a Double Double Bonus capture
+  (vegasslotsonline.com, 9/6 clearly legible) the pay table label came back as just
+  "Double Double Bonus", with no full house / flush figures, so the app fell back to the
+  game's usual table. That was right by luck; on an 8/5 machine it would play by the wrong
+  table under an "Assuming 9/6" note. One capture, raw reply not seen (inferred from the
+  results screen). Likely cause: the prompt asks for a free-text label with a Jacks or
+  Better example. Fix to try: ask for full house and flush per-coin payouts as their own
+  schema fields, or read the whole table. Measure it together with the black-suit work.
+- Seen on the phone: detection of Double Double Bonus, the pay table line, and the
+  duplicate-card check (two spades read as clubs gave J♣ twice). The game chooser and the
+  no-advice state for an unsupported game have still not been exercised on the phone.
+
+Also fixed on this branch: **photos taken in landscape with auto-rotate off were sent
+sideways** (rotation came from the display, which then always reads portrait). 6s and 9s
+swapped. Rotation now comes from the accelerometer; confirmed on one capture.
 
 ### Pay table returns were wrong (fixed Oct 2026)
 
