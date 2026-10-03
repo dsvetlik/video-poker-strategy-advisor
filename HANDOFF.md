@@ -157,8 +157,11 @@ It describes the Learning Template System as current. CLAUDE.md is up to date; R
 - ~~**No retry.**~~ Done Oct 2026: a failed read offers try again, manual entry, or a new photo.
 - **Kotlin 1.9 → 2.x** would unlock CameraX 1.6.x. Not needed; 1.4.2 fixed the alignment
   problem. This is the kind of upgrade to do when nothing depends on it.
-- **`.git` is 502 MB**, mostly the 15 MB `eng.traineddata` blob and template PNGs that live
-  in history forever. Only a history rewrite reclaims it.
+- ~~**`.git` is 502 MB.**~~ Fixed Oct 2026, and the diagnosis here was wrong. Real history
+  was only ever about 16 MB. The rest was one abandoned July 2025 commit that included the
+  OpenCV SDK, kept alive by the local reflog and never pushed. Expiring the reflog and
+  running `git gc --prune=now` took `.git` to 15 MB with no history rewrite. The 13 MB
+  `eng.traineddata` blob is still in history; removing it would mean a force-push.
 - **`CardRecognitionService` takes a `context` parameter it no longer uses.**
 - **`targetSdk` is 34** while `compileSdk` is 36. Deliberate — bumping targetSdk brings
   Android 15 edge-to-edge enforcement, which would need UI work.
