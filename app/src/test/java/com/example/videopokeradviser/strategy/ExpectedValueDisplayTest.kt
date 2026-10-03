@@ -102,4 +102,32 @@ class ExpectedValueDisplayTest {
             alternatives.none { it.holdCombination.holdPositions == recommendation.optimalHold.holdPositions }
         )
     }
+
+    @Test
+    fun `explanation names where the value comes from, not what the cards look like`() {
+        // K-Q of hearts beats the three clubs, but not because of the flush: it wins by
+        // pairing a high card. The explanation used to read "hold suited cards for potential
+        // flush", which made the advice look wrong next to three suited clubs.
+        val hand = listOf(
+            card(Rank.THREE, Suit.CLUBS),
+            card(Rank.JACK, Suit.CLUBS),
+            card(Rank.SEVEN, Suit.CLUBS),
+            card(Rank.KING, Suit.HEARTS),
+            card(Rank.QUEEN, Suit.HEARTS)
+        )
+        val recommendation = StrategyEngine().getOptimalStrategySync(hand)
+
+        assertEquals(setOf(3, 4), recommendation.optimalHold.holdPositions)
+        val explanation = recommendation.getValueExplanation()
+        assertTrue(explanation, explanation.startsWith("Value comes mostly from: Jacks or Better"))
+    }
+
+    @Test
+    fun `explanation for a pat hand says it is already made`() {
+        val flush = listOf(Rank.TWO, Rank.SIX, Rank.NINE, Rank.JACK, Rank.KING).map { card(it, Suit.SPADES) }
+        assertEquals(
+            "Flush is already made - nothing to draw for",
+            StrategyEngine().getOptimalStrategySync(flush).getValueExplanation()
+        )
+    }
 }

@@ -46,6 +46,43 @@ data class StrategyRecommendation(
         return "Expected value: ${String.format("%.2f", optimalHold.expectedValue)} coins"
     }
     
+    /**
+     * Says where the recommended hold's value comes from, read off the same outcome counts
+     * that produced its expected value.
+     *
+     * This replaced rules of thumb keyed on what the held cards look like, which gave wrong
+     * reasons: K-Q of hearts was explained as "hold suited cards for potential flush" when
+     * nearly all of its value is pairing the king or queen.
+     */
+    fun getValueExplanation(): String {
+        val paying = getDetailedEVForOptimal().breakdown
+            .filter { it.contribution > 0 }
+            .sortedByDescending { it.contribution }
+        if (paying.isEmpty()) return "No draw from this hold can pay"
+        
+        if (optimalHold.holdPositions.size == 5) {
+            return "${outcomeName(paying.first())} is already made - nothing to draw for"
+        }
+        
+        val outcomes = paying.take(3).joinToString(", ") {
+            "${outcomeName(it)} (${formatChance(it.probability)})"
+        }
+        return "Value comes mostly from: $outcomes"
+    }
+    
+    // The only pair that pays is jacks or better, so call it that.
+    private fun outcomeName(outcome: ExpectedValueCalculator.EVBreakdown): String =
+        if (outcome.handType == HandRanking.PAIR) "Jacks or Better" else outcome.handType.displayName
+    
+    private fun formatChance(probability: Double): String {
+        val percent = probability * 100
+        return when {
+            percent >= 10 -> String.format("%.0f%%", percent)
+            percent >= 1 -> String.format("%.1f%%", percent)
+            else -> String.format("%.2f%%", percent)
+        }
+    }
+    
     fun getAlternatives(limit: Int = 3): List<HoldCombination> {
         return allCombinations.drop(1).take(limit)
     }

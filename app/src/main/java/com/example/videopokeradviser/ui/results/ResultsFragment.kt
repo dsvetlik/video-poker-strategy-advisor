@@ -211,7 +211,7 @@ class ResultsFragment : Fragment() {
     private fun displayStrategy(recommendation: StrategyRecommendation) {
         binding.holdMessage.text = recommendation.getHoldMessage().withTextSuits()
         binding.expectedValueText.text = recommendation.getExpectedValueMessage()
-        binding.reasoningText.text = recommendation.decision.reasoning
+        binding.reasoningText.text = recommendation.getValueExplanation()
         binding.currentHandText.text = recommendation.getCurrentPayoutMessage(recommendation.payoutTable)
         binding.expectedValueText.visibility = View.VISIBLE
         binding.currentHandText.visibility = View.VISIBLE
