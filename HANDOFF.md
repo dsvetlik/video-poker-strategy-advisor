@@ -1,0 +1,131 @@
+# Handoff — October 2026
+
+State of the project after replacing card recognition, plus what I'd fix next and why.
+Written for picking this up cold (including in a hotel room next week).
+
+## Where things stand
+
+The app works end to end. Photograph a video poker screen, it reads the five cards and
+recommends which to hold. Recognition is a single Claude vision API call on the full frame.
+
+Confirmed working on device: both the gallery path and live camera capture, in landscape
+and portrait, against a laptop screen running freeslots.com.
+
+### What changed this session
+
+The old recognition stack — template matching plus Tesseract OCR, ~30-40% accuracy — is
+gone, along with OpenCV. Net diff for the rewrite: **+927 / −5,067**, APK **64.3 MB → 7.4 MB**.
+Details and rationale are in CLAUDE.md; this file covers only what's still open.
+
+Three bugs were found and fixed along the way, each worth knowing about because each was
+invisible from the code alone:
+
+1. **Card region detection was never "100% accurate"** despite a year of documentation
+   saying so. Measured over 33 real captures, 13 (~39%) crop sets were wrong — the pay table
+   returned as "card 0", fragments of banner ads treated as cards, the fifth card missing.
+   This very likely contributed to the template-matching failure that stalled the project:
+   the matcher was being fed advertisements and scored against them.
+2. **Photos were sent sideways.** `BitmapFactory.decode*` ignores EXIF rotation, and
+   `targetRotation` was never updated, so EXIF read `6` no matter how the phone was held.
+   A portrait photo produced the hand **exactly reversed, 3 runs out of 3** — while reporting
+   `certain: true` every time, so nothing flagged it.
+3. **16 KB page size crash dialog** on Android 17. CameraX 1.3.1 ships a 4 KB-aligned native
+   library; 1.4.0 is the first aligned release.
+
+## What I'd fix next, in priority order
+
+### P0 — The app gives Jacks or Better advice on every machine
+
+`JacksOrBetterStrategy` is the only strategy implemented. `StrategyEngine` has no concept of
+a game variant. Sit down at Deuces Wild, Double Bonus, or Double Double Bonus and the app
+will confidently recommend Jacks or Better holds, which are **materially wrong** for those
+games — and nothing in the UI suggests anything is amiss.
+
+This is the highest-value fix because it is a correctness problem that presents as a working
+app, and it is cheap: the vision call **already returns `game_variant`**, and it is currently
+only written to the log (`CardRecognitionService.kt:64`).
+
+Minimum viable fix — plumb `gameVariant` through to `ResultsFragment` the same way
+`detected_paytable` already is, and refuse to show a recommendation when it isn't a Jacks or
+Better variant, saying so plainly. Proper fix: implement the other strategy tables.
+
+Do this one before the casino.
+
+### P0 — Spades and clubs get confused, with full confidence
+
+At photo resolution the two black suits differ mainly in the stem. On an otherwise good
+landscape photo, one run in three read `3♠` as `3♣`, at `certain: true` — so no Fix button.
+Ranks have been reliable throughout; red/black is reliable; ♠ vs ♣ is the weak point.
+
+Worth trying, cheapest first:
+- Add an instruction to the prompt to look twice at black suits specifically.
+- Raise `MAX_LONG_EDGE` above 1568 and compare (needs measuring — the API downsamples
+  above that, so it may do nothing).
+- Try `claude-sonnet-5-5` on a black-suit test set and compare cost against accuracy.
+
+There are 286 real card crops in `latest_device_debug*/` (gitignored, local only) plus 152
+full-frame captures on the phone under `/sdcard/Android/media/com.example.videopokeradviser/`.
+That is enough to measure a change rather than guess at it.
+
+### P1 — The displayed expected value is a sentinel, not an EV
+
+`RecommendationEngine.kt:23` assigns `1000.0` to the optimal hold to force it to sort first,
+and that number is displayed verbatim as "Expected value: 1000.00 coins". Reproduced on
+`5♦ 5♣ 5♥ J♥ 3♠`: the UI claims 1000.00 while the alternatives list correctly shows 4.45 for
+the same hold.
+
+The hold advice is correct — only the number is wrong. But it is the kind of thing that makes
+a user distrust advice that is actually sound. Sort on a separate key and display the real EV
+from `ExpectedValueCalculator`.
+
+### P1 — README.md still documents the deleted architecture
+
+It describes the Learning Template System as current. CLAUDE.md is up to date; README is not.
+
+### P2 — Smaller items
+
+- **No offline path worth the name.** Recognition needs connectivity; casino signal is often
+  poor. Manual entry exists as a fallback but requires five corrections by hand.
+- **No retry.** A failed call drops you into manual entry with no way to just try again.
+- **Kotlin 1.9 → 2.x** would unlock CameraX 1.6.x. Not needed; 1.4.2 fixed the alignment
+  problem. This is the kind of upgrade to do when nothing depends on it.
+- **`.git` is 502 MB**, mostly the 15 MB `eng.traineddata` blob and template PNGs that live
+  in history forever. Only a history rewrite reclaims it.
+- **`CardRecognitionService` takes a `context` parameter it no longer uses.**
+- **`targetSdk` is 34** while `compileSdk` is 36. Deliberate — bumping targetSdk brings
+  Android 15 edge-to-edge enforcement, which would need UI work.
+
+## Working on this
+
+Build, install, and launch are in CLAUDE.md. Two traps worth repeating:
+
+- **Always `force-stop` before `am start`**, or Android re-foregrounds the running process
+  and you test the old build while everything looks like it worked.
+- **Verify what is actually installed** by comparing `md5` of the local APK against
+  `adb shell pm path` + `md5sum`. Cheap, and it catches the above.
+
+### Measuring a recognition change
+
+Do not evaluate a prompt or model change by eye on one photo. The failure modes here are
+probabilistic — the black-suit error showed up once in three runs on the same image. Run the
+same input several times and compare, and prefer images with known ground truth.
+
+A capture reads for about $0.003, so a few hundred calls costs under a dollar.
+
+### Testing
+
+`./gradlew test` — 30 unit tests, all passing. They cover JSON mapping, uncertainty handling,
+malformed replies, pay table matching, and strategy correctness. Nothing exercises the live
+API; that is deliberate, since it would cost money and need a key, but it means **the network
+path has no automated coverage**. The fixture `cards.jpg` plus the gallery flow is the
+manual substitute.
+
+## The thing to keep in mind
+
+The recurring failure mode in this project is not the model being wrong. It is the model
+being **confidently wrong** — `certain: true` on a reversed hand, on a misread black suit.
+The confidence flag drives the Fix button, so when it fails to fire, bad advice reaches the
+user looking exactly like good advice.
+
+Treat any change that touches orientation, resolution, cropping, or the prompt as capable of
+breaking that silently, and measure it rather than eyeballing it.

@@ -8,6 +8,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.Surface
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -23,6 +24,7 @@ import com.example.videopokeradviser.databinding.FragmentCameraBinding
 import com.example.videopokeradviser.model.Card
 import com.example.videopokeradviser.recognition.CardRecognitionService
 import com.example.videopokeradviser.ui.results.ResultsFragment
+import com.example.videopokeradviser.utils.UprightBitmap
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -144,6 +146,10 @@ class CameraFragment : Fragment() {
     
     private fun captureImage() {
         val imageCapture = imageCapture ?: return
+
+        // Without this the capture keeps whatever rotation was current when the camera was
+        // bound, so EXIF does not describe how the phone is being held right now.
+        imageCapture.targetRotation = currentDisplayRotation()
         
         val photoFile = File(
             requireContext().externalMediaDirs.firstOrNull(),
@@ -190,7 +196,7 @@ class CameraFragment : Fragment() {
         cameraExecutor.execute {
             try {
                 // Load bitmap from file
-                val bitmap = BitmapFactory.decodeFile(imageFile.absolutePath)
+                val bitmap = UprightBitmap.fromFile(imageFile.absolutePath)
                 if (bitmap != null) {
                     activity?.runOnUiThread {
                         Toast.makeText(requireContext(), "📷 Image loaded: ${bitmap.width}x${bitmap.height}", Toast.LENGTH_SHORT).show()
@@ -326,9 +332,7 @@ class CameraFragment : Fragment() {
     private fun processImageFromGallery(uri: Uri) {
         cameraExecutor.execute {
             try {
-                val inputStream = requireContext().contentResolver.openInputStream(uri)
-                val bitmap = BitmapFactory.decodeStream(inputStream)
-                inputStream?.close()
+                val bitmap = UprightBitmap.fromUri(requireContext(), uri)
                 
                 if (bitmap != null) {
                     activity?.runOnUiThread {
@@ -370,6 +374,14 @@ class CameraFragment : Fragment() {
         }
     }
     
+    @Suppress("DEPRECATION")
+    private fun currentDisplayRotation(): Int =
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            view?.display?.rotation ?: Surface.ROTATION_0
+        } else {
+            requireActivity().windowManager.defaultDisplay.rotation
+        }
+
     private fun allPermissionsGranted() = REQUIRED_PERMISSIONS.all {
         ContextCompat.checkSelfPermission(
             requireContext(), it

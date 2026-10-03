@@ -75,6 +75,38 @@ correction screen, which were wrong 39% of the time. Removing OpenCV took the AP
 **64.3 MB to 7.4 MB**. The correction screen now renders the selected card from the model
 instead, which updates live as the spinners change.
 
+### Photos must be upright before they are sent
+
+The camera sensor always writes a landscape frame and records how the phone was held in
+EXIF rather than rotating the pixels, and `BitmapFactory.decode*` ignores that tag. Held in
+portrait, the screen therefore arrives lying on its side.
+
+That is not a cosmetic problem. Measured on a real capture (ground truth J-S 6-H 3-S 9-H J-D):
+
+| Input | Result |
+|---|---|
+| sideways, as the app used to send it | `J-D 9-H 3-S 6-H J-S` - exactly reversed, 3/3 runs |
+| rotated upright | correct, 3/3 runs |
+
+Every wrong answer came back `certain: true`, so nothing was flagged for review and the user
+would have seen confident, wrong hold advice.
+
+Two fixes, both needed:
+- `CameraFragment.captureImage()` sets `imageCapture.targetRotation` at capture time.
+  Without it the rotation freezes at whatever it was when the camera was bound, and EXIF
+  reports the same value no matter how the phone is held.
+- `utils/UprightBitmap` applies the EXIF rotation when decoding, on both the camera and
+  gallery paths. Never call `BitmapFactory.decode*` directly for photos going to recognition.
+
+Landscape is still preferable - the screen fills more of the frame, so each card gets about
+twice the pixels - but orientation no longer decides correctness.
+
+### Known accuracy limit: black suits
+
+Spades and clubs are the hard pair; at photo resolution they differ mainly in the stem. One
+run in three misread `3-S` as `3-C` on an otherwise good landscape photo, at `certain: true`.
+Ranks have been reliable throughout. Worth a glance before confirming a hand.
+
 ### Confidence model
 
 The vision model returns `certain: true/false` per card, mapped to 1.0 / 0.5. The results
@@ -107,7 +139,21 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew assembleDebug
 export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew clean
 ```
 
-**Deployment: hand the built APK back to the user to install.** Do not install it yourself.
+**Deployment: install directly.** The phone is paired over wireless debugging, so after a
+build just run:
+
+```bash
+~/Library/Android/sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+~/Library/Android/sdk/platform-tools/adb shell am force-stop com.example.videopokeradviser
+~/Library/Android/sdk/platform-tools/adb shell am start -n com.example.videopokeradviser/.MainActivity
+```
+
+Force-stop before starting, or `am start` just re-foregrounds the running process and you
+test the old code. To confirm what is actually installed, compare checksums - `adb shell pm
+path <pkg>` then `md5sum` that against the local APK.
+
+If the install fails with `INSTALL_FAILED_UPDATE_INCOMPATIBLE`, the debug keystore was
+regenerated (it expires after a year); `adb uninstall com.example.videopokeradviser` first.
 
 ### ADB (testing & debugging)
 
