@@ -21,3 +21,8 @@ local.properties
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Local reference captures from the old pipeline (single-card crops, not full frames)
+latest_device_debug/
+latest_device_debug_overcorrected/
+latest_debug_cards/

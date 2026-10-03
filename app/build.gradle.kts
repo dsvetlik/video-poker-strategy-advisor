@@ -1,3 +1,13 @@
+import java.util.Properties
+
+// API key for card recognition lives in local.properties (gitignored), never in git.
+// NOTE: a BuildConfig string is recoverable from the APK - fine for personal use,
+// but do not distribute this build.
+val anthropicApiKey: String = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}.getProperty("ANTHROPIC_API_KEY") ?: ""
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -17,6 +27,8 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "ANTHROPIC_API_KEY", "\"$anthropicApiKey\"")
     }
 
     buildTypes {
@@ -37,6 +49,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 
@@ -61,14 +74,8 @@ dependencies {
     implementation("androidx.camera:camera-view:1.3.1")
     implementation("androidx.camera:camera-extensions:1.3.1")
     
-    // ML Kit Text Recognition - Simplified (only basic Latin for Tesseract fallback)
-    implementation("com.google.mlkit:text-recognition:16.0.1")
-    
-    // Tesseract OCR for card text recognition
-    implementation("cz.adaptech.tesseract4android:tesseract4android:4.6.0")
-    
-    // OpenCV 4.9.0 - Official Maven Central support (as of Dec 2023)
-    implementation("org.opencv:opencv:4.9.0")
+    // HTTP client for the Claude vision recognition call
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     
     // Kotlin Serialization
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2")

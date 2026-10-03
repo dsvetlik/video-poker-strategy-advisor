@@ -4,6 +4,9 @@
 
     <!-- Camera permission for capturing video poker screens -->
     <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Internet access for Claude vision card recognition -->
+    <uses-permission android:name="android.permission.INTERNET" />
     
     <!-- Camera features -->
     <uses-feature
@@ -32,17 +35,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
-        
-        <!-- Debug activity for ADB commands -->
-        <activity
-            android:name=".debug.DebugActivity"
-            android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay">
-            <intent-filter>
-                <action android:name="com.example.videopokeradviser.DEBUG" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
         

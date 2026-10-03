@@ -272,8 +272,8 @@ class CameraFragment : Fragment() {
     }
     
     private fun handleRecognitionFailure(exception: Exception) {
-        val failureMessage = "💥 Recognition failed: ${exception.message}"
-        Toast.makeText(requireContext(), failureMessage, Toast.LENGTH_SHORT).show()
+        val failureMessage = "${exception.message ?: "Recognition failed"} - enter cards manually"
+        Toast.makeText(requireContext(), failureMessage, Toast.LENGTH_LONG).show()
         Log.e(TAG, "Recognition failure", exception)
         
         // Create empty recognition results and navigate to results screen
@@ -283,8 +283,7 @@ class CameraFragment : Fragment() {
                 position = position,
                 card = null,
                 rawText = "",
-                confidence = 0.1f,
-                detectedCard = null
+                confidence = 0.1f
             )
         }
         
@@ -386,7 +385,10 @@ class CameraFragment : Fragment() {
     }
     
     private fun navigateToResultsFromRecognition(recognizedCards: List<CardRecognitionService.RecognizedCard>) {
-        val resultsFragment = ResultsFragment.newInstanceFromRecognition(recognizedCards)
+        val resultsFragment = ResultsFragment.newInstanceFromRecognition(
+            recognizedCards,
+            cardRecognitionService.lastDetectedPaytable
+        )
         parentFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, resultsFragment)
             .addToBackStack("results")
@@ -396,7 +398,6 @@ class CameraFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
-        cardRecognitionService.cleanup()
         cameraExecutor.shutdown()
     }
     

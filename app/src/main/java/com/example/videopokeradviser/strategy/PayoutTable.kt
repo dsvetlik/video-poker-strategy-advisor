@@ -108,5 +108,22 @@ data class PayoutTable(
         fun findPreset(name: String): PayoutTable? {
             return getAllPresets().find { it.name == name }
         }
+
+        /**
+         * Matches a pay table the vision model read off the screen, e.g.
+         * "9/6 Jacks or Better", to a preset by its full house / flush payouts.
+         *
+         * Returns null when the label is missing or doesn't match a known preset,
+         * so the caller keeps its current table rather than guessing.
+         */
+        fun fromDetectedLabel(label: String?): PayoutTable? {
+            if (label.isNullOrBlank()) return null
+
+            val payouts = Regex("""(\d{1,2})\s*/\s*(\d{1,2})""").find(label) ?: return null
+            val fullHouse = payouts.groupValues[1].toIntOrNull() ?: return null
+            val flush = payouts.groupValues[2].toIntOrNull() ?: return null
+
+            return getAllPresets().find { it.fullHouse == fullHouse && it.flush == flush }
+        }
     }
 }

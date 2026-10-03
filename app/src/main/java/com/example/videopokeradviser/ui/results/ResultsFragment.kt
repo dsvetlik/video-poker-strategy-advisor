@@ -1,6 +1,5 @@
 package com.example.videopokeradviser.ui.results
 
-import android.graphics.Bitmap
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -24,7 +23,6 @@ class ResultsFragment : Fragment() {
     private val binding get() = _binding!!
     
     private var recognizedCards: List<CardRecognitionService.RecognizedCard> = emptyList()
-    private var detectedCardBitmaps: Map<Int, Bitmap?> = emptyMap()
     private var cardConfidences: List<Float> = emptyList()
     private var strategyRecommendation: StrategyRecommendation? = null
     private val cardDisplayViews = mutableListOf<CardDisplayView>()
@@ -144,18 +142,11 @@ class ResultsFragment : Fragment() {
             
             if (cardsToDisplay != null) {
                 cardConfidences = confidences
-                
-                // Store card bitmaps for correction interface
-                val cardBitmaps = args.getParcelableArrayList<Bitmap>("card_bitmaps") ?: emptyList()
-                detectedCardBitmaps = cardBitmaps.mapIndexed { index, bitmap -> index to bitmap }.toMap()
-                
+
                 displayRecognizedCards(cardsToDisplay, confidences, cardIsValid)
                 
                 // Always show confirmation message - require user confirmation for strategy
                 showPartialRecognitionMessage(validCardCount, totalCardCount)
-                
-                // Hide learning help card - individual card corrections are sufficient
-                binding.learningHelpCard.visibility = View.GONE
             }
         }
     }
@@ -218,6 +209,14 @@ class ResultsFragment : Fragment() {
             return
         }
         
+        // Use the pay table read off the machine when it matches a known preset;
+        // otherwise keep the default, since the wrong table gives the wrong advice.
+        val detectedTable = PayoutTable.fromDetectedLabel(arguments?.getString("detected_paytable"))
+        if (detectedTable != null) {
+            strategyEngine.setPayoutTable(detectedTable)
+            android.util.Log.d("ResultsFragment", "Applied detected pay table: ${detectedTable.name}")
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val recommendation = strategyEngine.getOptimalStrategy(cards)
@@ -366,7 +365,6 @@ class ResultsFragment : Fragment() {
         val displayCard = displayCards?.getOrNull(cardIndex)
         val isValid = cardIsValid.getOrNull(cardIndex) ?: false
         val confidence = cardConfidences.getOrNull(cardIndex) ?: 0f
-        val cardBitmap = detectedCardBitmaps[cardIndex]
         
         // For failed recognition, pass null for rank/suit so user can select the correct card
         val (rankName, suitName) = if (isValid && displayCard != null) {
@@ -375,27 +373,11 @@ class ResultsFragment : Fragment() {
             null to null
         }
         
-        // Get debug info from stored arrays
-        val templateSources = arguments?.getStringArray("template_sources")
-        val templatePaths = arguments?.getStringArray("template_paths")
-        val suitDetectorResults = arguments?.getStringArray("suit_detector_results")
-        val suitsMatchResults = arguments?.getBooleanArray("suits_match_results")
-        
-        val templateSource = templateSources?.getOrNull(cardIndex)
-        val templatePath = templatePaths?.getOrNull(cardIndex)
-        val suitDetectorResult = suitDetectorResults?.getOrNull(cardIndex)
-        val suitsMatch = suitsMatchResults?.getOrNull(cardIndex)
-        
         val correctionFragment = UserCorrectionFragment.newInstance(
             recognizedRank = rankName,
             recognizedSuit = suitName,
             confidence = confidence,
-            cardIndex = cardIndex,
-            cardBitmap = cardBitmap,
-            templateSource = templateSource,
-            templatePath = templatePath,
-            suitDetectorResult = suitDetectorResult,
-            suitsMatch = suitsMatch
+            cardIndex = cardIndex
         )
         
         parentFragmentManager.beginTransaction()
@@ -423,21 +405,15 @@ class ResultsFragment : Fragment() {
         }
         
         // New method to handle partial recognition results
-        fun newInstanceFromRecognition(recognizedCards: List<CardRecognitionService.RecognizedCard>): ResultsFragment {
+        fun newInstanceFromRecognition(
+            recognizedCards: List<CardRecognitionService.RecognizedCard>,
+            detectedPaytable: String? = null
+        ): ResultsFragment {
             val fragment = ResultsFragment()
             val args = Bundle().apply {
                 // Don't use placeholder cards - use actual recognized cards or null
                 val cardsForDisplay = recognizedCards.map { it.card }
                 val allConfidences = recognizedCards.map { it.confidence }
-                
-                // Extract card bitmaps from DetectedCard objects
-                val cardBitmaps = recognizedCards.map { it.detectedCard?.bitmap }
-                
-                // Store debug information arrays
-                val templateSources = recognizedCards.map { it.templateSource }
-                val templatePaths = recognizedCards.map { it.templatePath }
-                val suitDetectorResults = recognizedCards.map { it.suitDetectorResult }
-                val suitsMatchResults = recognizedCards.map { it.suitsMatch }
                 
                 // Only put successfully recognized cards for strategy calculation  
                 val validCards = recognizedCards.mapNotNull { it.card }
@@ -445,16 +421,12 @@ class ResultsFragment : Fragment() {
                 
                 putParcelableArrayList("recognized_cards", ArrayList(validCards))
                 putParcelableArrayList("display_cards", ArrayList(cardsForDisplay))
-                putParcelableArrayList("card_bitmaps", ArrayList(cardBitmaps))
                 putFloatArray("card_confidences", allConfidences.toFloatArray())
-                putStringArray("template_sources", templateSources.toTypedArray())
-                putStringArray("template_paths", templatePaths.toTypedArray())
-                putStringArray("suit_detector_results", suitDetectorResults.toTypedArray())
-                putBooleanArray("suits_match_results", suitsMatchResults.map { it ?: false }.toBooleanArray())
                 putBooleanArray("card_is_valid", recognizedCards.map { it.card != null }.toBooleanArray())
                 putBoolean("has_failed_cards", recognizedCards.any { it.card == null })
                 putInt("total_card_count", recognizedCards.size)
                 putInt("valid_card_count", validCount)  // Actual count of recognized cards
+                detectedPaytable?.let { putString("detected_paytable", it) }
             }
             fragment.arguments = args
             return fragment

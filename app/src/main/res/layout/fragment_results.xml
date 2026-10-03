@@ -187,53 +187,7 @@
         </androidx.cardview.widget.CardView>
 
         <!-- Help Me Learn Section (shown when recognition confidence is low) -->
-        <androidx.cardview.widget.CardView
-            android:id="@+id/learningHelpCard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/primary_orange"
-            app:cardCornerRadius="8dp"
-            app:cardElevation="4dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Help Me Learn"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:gravity="center"
-                    android:layout_marginBottom="8dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="I'm not confident about some cards. Can you help me learn?"
-                    android:textColor="@color/white"
-                    android:textSize="14sp"
-                    android:gravity="center"
-                    android:layout_marginBottom="12dp" />
-
-                <Button
-                    android:id="@+id/helpLearnButton"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Correct Card Recognition"
-                    android:textColor="@color/white"
-                    android:textStyle="bold"
-                    android:backgroundTint="@color/success_green" />
-
-            </LinearLayout>
-
-        </androidx.cardview.widget.CardView>
+        
 
         <!-- Action Buttons -->
         <LinearLayout

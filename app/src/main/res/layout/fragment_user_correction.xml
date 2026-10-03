@@ -33,13 +33,34 @@
             app:cardCornerRadius="12dp"
             app:cardElevation="8dp">
 
-            <ImageView
-                android:id="@+id/cardImageView"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:contentDescription="@string/card_image_description"
-                tools:src="@drawable/ic_card_placeholder" />
+                android:orientation="vertical"
+                android:gravity="center"
+                android:background="@android:color/white"
+                android:contentDescription="@string/card_image_description">
+
+                <TextView
+                    android:id="@+id/previewRankText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="72sp"
+                    android:textStyle="bold"
+                    android:includeFontPadding="false"
+                    tools:text="4"
+                    tools:textColor="@android:color/black" />
+
+                <TextView
+                    android:id="@+id/previewSuitText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="64sp"
+                    android:includeFontPadding="false"
+                    tools:text="♣"
+                    tools:textColor="@android:color/black" />
+
+            </LinearLayout>
 
         </androidx.cardview.widget.CardView>
 
@@ -60,8 +81,8 @@
                 android:textSize="18sp"
                 android:textColor="@color/text_primary"
                 android:gravity="center"
-                android:layout_marginBottom="8dp"
-                tools:text="I think this card is: 7♠" />
+                android:layout_marginBottom="4dp"
+                tools:text="I think this card is: 4♣" />
 
             <TextView
                 android:id="@+id/confidenceText"
@@ -71,143 +92,16 @@
                 android:textSize="14sp"
                 android:textColor="@color/text_secondary"
                 android:gravity="center"
-                android:layout_marginBottom="8dp"
-                tools:text="Confidence: 45%" />
-
-            <TextView
-                android:id="@+id/templateSourceText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text=""
-                android:textSize="12sp"
-                android:textColor="@color/text_secondary"
-                android:gravity="center"
-                android:visibility="gone"
-                tools:text="Matched template: learned:IGT" />
+                tools:text="Confidence: 50%" />
 
         </LinearLayout>
 
-        <!-- Debugging Section (collapsible) -->
-        <LinearLayout
-            android:id="@+id/debugSection"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/rounded_background"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Debug Info"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
-                android:layout_marginBottom="8dp"
-                android:gravity="center" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="8dp">
-
-                <ImageView
-                    android:id="@+id/cardImageDebug"
-                    android:layout_width="80dp"
-                    android:layout_height="112dp"
-                    android:layout_marginEnd="8dp"
-                    android:scaleType="centerCrop"
-                    android:background="@drawable/rounded_background"
-                    android:contentDescription="Card being recognized" />
-
-                <TextView
-                    android:layout_width="16dp"
-                    android:layout_height="wrap_content"
-                    android:text="→"
-                    android:textSize="24sp"
-                    android:textColor="@color/text_secondary"
-                    android:gravity="center"
-                    android:layout_gravity="center_vertical" />
-
-                <ImageView
-                    android:id="@+id/matchedTemplateImage"
-                    android:layout_width="80dp"
-                    android:layout_height="112dp"
-                    android:layout_marginStart="8dp"
-                    android:scaleType="centerCrop"
-                    android:background="@drawable/rounded_background"
-                    android:contentDescription="Matched template"
-                    android:visibility="gone" />
-
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/debugInfoText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text=""
-                android:textSize="11sp"
-                android:textColor="@color/text_secondary"
-                android:fontFamily="monospace"
-                tools:text="Template: bootstrap/ranks/8.png\nMethod: CCOEFF_NORMED\nConfidence: 0.823" />
-
-        </LinearLayout>
-
-        <!-- Correct Button (shown when confidence is high) -->
-        <Button
-            android:id="@+id/correctButton"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/correction_correct_button"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            android:backgroundTint="@color/success_green"
-            android:textColor="@android:color/white"
-            android:layout_marginBottom="8dp"
-            app:cornerRadius="8dp" />
-
-        <!-- Action Buttons Row -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="16dp">
-
-            <Button
-                android:id="@+id/showCorrectionButton"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="2"
-                android:text="@string/correction_show_correction_button"
-                android:textSize="16sp"
-                android:backgroundTint="@color/primary_orange"
-                android:textColor="@android:color/white"
-                android:layout_marginEnd="8dp"
-                app:cornerRadius="8dp" />
-
-            <Button
-                android:id="@+id/showDebugButton"
-                android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_weight="1"
-                android:text="Debug"
-                android:textSize="14sp"
-                android:backgroundTint="@color/text_secondary"
-                android:textColor="@android:color/white"
-                app:cornerRadius="8dp" />
-
-        </LinearLayout>
-
-        <!-- Correction Section (hidden by default) -->
+        <!-- Card Selection -->
         <LinearLayout
             android:id="@+id/correctionSection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:visibility="gone"
             android:background="@drawable/rounded_background"
             android:padding="16dp"
             android:layout_marginBottom="16dp">
@@ -219,94 +113,43 @@
                 android:textSize="16sp"
                 android:textStyle="bold"
                 android:textColor="@color/text_primary"
-                android:layout_marginBottom="16dp"
-                android:gravity="center" />
+                android:gravity="center"
+                android:layout_marginBottom="12dp" />
 
-            <!-- Rank Selection -->
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp"
-                android:gravity="center_vertical">
+                android:text="@string/correction_rank_label"
+                android:textSize="14sp"
+                android:textColor="@color/text_secondary"
+                android:layout_marginBottom="4dp" />
 
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/correction_rank_label"
-                    android:textSize="16sp"
-                    android:textColor="@color/text_primary" />
+            <Spinner
+                android:id="@+id/rankSpinner"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginBottom="12dp" />
 
-                <Spinner
-                    android:id="@+id/rankSpinner"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="2"
-                    android:background="@drawable/spinner_background"
-                    android:spinnerMode="dropdown" />
-
-            </LinearLayout>
-
-            <!-- Suit Selection -->
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="12dp"
-                android:gravity="center_vertical">
+                android:text="@string/correction_suit_label"
+                android:textSize="14sp"
+                android:textColor="@color/text_secondary"
+                android:layout_marginBottom="4dp" />
 
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/correction_suit_label"
-                    android:textSize="16sp"
-                    android:textColor="@color/text_primary" />
-
-                <Spinner
-                    android:id="@+id/suitSpinner"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="2"
-                    android:background="@drawable/spinner_background"
-                    android:spinnerMode="dropdown" />
-
-            </LinearLayout>
-
-            <!-- Machine Type Selection -->
-            <LinearLayout
+            <Spinner
+                android:id="@+id/suitSpinner"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginBottom="16dp"
-                android:gravity="center_vertical">
+                android:layout_height="48dp"
+                android:layout_marginBottom="16dp" />
 
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="@string/correction_machine_label"
-                    android:textSize="16sp"
-                    android:textColor="@color/text_primary" />
-
-                <Spinner
-                    android:id="@+id/machineTypeSpinner"
-                    android:layout_width="0dp"
-                    android:layout_height="48dp"
-                    android:layout_weight="2"
-                    android:background="@drawable/spinner_background"
-                    android:spinnerMode="dropdown" />
-
-            </LinearLayout>
-
-            <!-- Submit Correction Button -->
             <Button
                 android:id="@+id/submitCorrectionButton"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
                 android:text="@string/correction_submit_button"
-                android:textSize="16sp"
+                android:textSize="18sp"
                 android:textStyle="bold"
                 android:backgroundTint="@color/success_green"
                 android:textColor="@android:color/white"
@@ -314,54 +157,15 @@
 
         </LinearLayout>
 
-        <!-- Learning Feedback Text (hidden by default) -->
-        <TextView
-            android:id="@+id/learningFeedbackText"
+        <Button
+            android:id="@+id/cancelButton"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/correction_learning_feedback_placeholder"
+            android:layout_height="56dp"
+            android:text="@string/correction_cancel_button"
             android:textSize="16sp"
-            android:textColor="@color/success_green"
-            android:textStyle="bold"
-            android:gravity="center"
-            android:visibility="gone"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/rounded_background_success"
-            android:padding="12dp"
-            tools:text="Thanks! I'll remember this pattern next time." />
-
-        <!-- Action Buttons -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="8dp">
-
-            <Button
-                android:id="@+id/skipButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:text="@string/correction_skip_button"
-                android:textSize="14sp"
-                android:backgroundTint="@color/text_secondary"
-                android:textColor="@android:color/white"
-                android:layout_marginEnd="8dp"
-                app:cornerRadius="8dp" />
-
-            <Button
-                android:id="@+id/cancelButton"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:text="@string/correction_cancel_button"
-                android:textSize="14sp"
-                android:backgroundTint="@color/text_secondary"
-                android:textColor="@android:color/white"
-                android:layout_marginStart="8dp"
-                app:cornerRadius="8dp" />
-
-        </LinearLayout>
+            android:backgroundTint="@color/text_secondary"
+            android:textColor="@android:color/white"
+            app:cornerRadius="8dp" />
 
     </LinearLayout>
 
