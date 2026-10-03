@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.OrientationEventListener
 import android.view.Surface
 import android.util.Log
 import android.view.LayoutInflater
@@ -164,7 +165,7 @@ class CameraFragment : Fragment() {
 
         // Without this the capture keeps whatever rotation was current when the camera was
         // bound, so EXIF does not describe how the phone is being held right now.
-        imageCapture.targetRotation = currentDisplayRotation()
+        imageCapture.targetRotation = deviceRotation ?: currentDisplayRotation()
 
         val photoFile = File(
             requireContext().externalMediaDirs.firstOrNull(),
@@ -332,6 +333,40 @@ class CameraFragment : Fragment() {
         val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
         intent.type = "image/*"
         galleryPickerLauncher.launch(intent)
+    }
+
+    /**
+     * How the phone is physically held, from the accelerometer; null until it first reports.
+     *
+     * The display rotation is not enough: with auto-rotate off it stays at portrait however
+     * the phone is held, so a landscape photo was tagged as portrait and then "corrected"
+     * onto its side before being sent. Sideways cards read badly - 6s and 9s swap.
+     */
+    private var deviceRotation: Int? = null
+
+    private val orientationListener by lazy {
+        object : OrientationEventListener(requireContext()) {
+            override fun onOrientationChanged(degrees: Int) {
+                // Unknown means the phone is lying flat; keep the last real reading.
+                if (degrees == ORIENTATION_UNKNOWN) return
+                deviceRotation = when (degrees) {
+                    in 45 until 135 -> Surface.ROTATION_270
+                    in 135 until 225 -> Surface.ROTATION_180
+                    in 225 until 315 -> Surface.ROTATION_90
+                    else -> Surface.ROTATION_0
+                }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        orientationListener.enable()
+    }
+
+    override fun onStop() {
+        orientationListener.disable()
+        super.onStop()
     }
 
     @Suppress("DEPRECATION")
