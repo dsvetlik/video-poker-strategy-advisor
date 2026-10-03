@@ -3,6 +3,7 @@ package com.example.videopokeradviser.strategy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -42,6 +43,33 @@ class PayoutTableDetectionTest {
     @Test
     fun `returns null for a pay table with no matching preset`() {
         assertNull(PayoutTable.fromDetectedLabel("10/7 Double Bonus"))
+    }
+
+    @Test
+    fun `the same payouts are a different table in a different game`() {
+        val jacks = PayoutTable.fromDetectedLabel("9/6", Game.JACKS_OR_BETTER)!!
+        val doubleDouble = PayoutTable.fromDetectedLabel("9/6", Game.DOUBLE_DOUBLE_BONUS)!!
+
+        assertEquals(PayoutTable.FULL_PAY_9_6, jacks)
+        assertEquals(PayoutTable.DOUBLE_DOUBLE_BONUS_9_6, doubleDouble)
+        assertEquals(25, jacks.fourAces)
+        assertEquals(160, doubleDouble.fourAces)
+        assertEquals(
+            PayoutTable.DOUBLE_BONUS_10_7,
+            PayoutTable.fromDetectedLabel("10/7 Double Bonus", Game.DOUBLE_BONUS)
+        )
+        assertNull(PayoutTable.fromDetectedLabel("10/7", Game.BONUS_POKER))
+    }
+
+    @Test
+    fun `every game has presets, uniquely named, and a default among them`() {
+        val presets = PayoutTable.getAllPresets()
+        assertEquals(presets.size, presets.map { it.name }.toSet().size)
+        Game.values().forEach { game ->
+            assertEquals(game, PayoutTable.defaultFor(game).game)
+            assertTrue(PayoutTable.defaultFor(game) in presets)
+        }
+        assertEquals(0.991660, PayoutTable.BONUS_8_5.getExpectedReturn()!!, 1e-9)
     }
 
     @Test

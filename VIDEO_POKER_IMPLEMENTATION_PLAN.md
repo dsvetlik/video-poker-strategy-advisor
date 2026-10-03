@@ -414,7 +414,7 @@ An Android application that uses image recognition to analyze video poker hands 
 3. **Medium Priority**: Implement Task 11H - Cross-engine confidence validation
 4. **Lower Priority**: Geometric feature detection as final fallback (Task 3D)
 5. **Future**: Fix suit detection accuracy (currently wrong suits detected)
-6. **Future**: Expand to additional game variants once core recognition is solid
+6. ~~**Future**: Expand to additional game variants once core recognition is solid~~ Done Oct 2026 for the bonus poker family; wild card games still open
 
 ### Development Approach
 - **Focus on recognition accuracy first** - UI and strategy engine are already working

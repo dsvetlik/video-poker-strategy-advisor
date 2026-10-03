@@ -24,10 +24,16 @@ internal object HandScorer {
     const val STRAIGHT = 5
     const val FLUSH = 6
     const val FULL_HOUSE = 7
+    // Four of a kind is split by rank and kicker because bonus games pay each differently.
+    // FOUR_OF_A_KIND is fives through kings; a "low" quad is 2s, 3s or 4s.
     const val FOUR_OF_A_KIND = 8
-    const val STRAIGHT_FLUSH = 9
-    const val ROYAL_FLUSH = 10
-    const val CATEGORY_COUNT = 11
+    const val FOUR_LOW = 9
+    const val FOUR_LOW_KICKER = 10
+    const val FOUR_ACES = 11
+    const val FOUR_ACES_KICKER = 12
+    const val STRAIGHT_FLUSH = 13
+    const val ROYAL_FLUSH = 14
+    const val CATEGORY_COUNT = 15
 
     /** Wheel: A-2-3-4-5, the one straight where the ace plays low. */
     private const val WHEEL_MASK = (1 shl 12) or 0b1111
@@ -42,6 +48,10 @@ internal object HandScorer {
         it[FLUSH] = table.flush
         it[FULL_HOUSE] = table.fullHouse
         it[FOUR_OF_A_KIND] = table.fourOfAKind
+        it[FOUR_LOW] = table.fourTwosToFours
+        it[FOUR_LOW_KICKER] = table.fourTwosToFoursWithKicker
+        it[FOUR_ACES] = table.fourAces
+        it[FOUR_ACES_KICKER] = table.fourAcesWithKicker
         it[STRAIGHT_FLUSH] = table.straightFlush
         it[ROYAL_FLUSH] = table.royalFlush
     }
@@ -53,10 +63,37 @@ internal object HandScorer {
         STRAIGHT -> HandRanking.STRAIGHT
         FLUSH -> HandRanking.FLUSH
         FULL_HOUSE -> HandRanking.FULL_HOUSE
-        FOUR_OF_A_KIND -> HandRanking.FOUR_OF_A_KIND
+        FOUR_OF_A_KIND, FOUR_LOW, FOUR_LOW_KICKER, FOUR_ACES, FOUR_ACES_KICKER ->
+            HandRanking.FOUR_OF_A_KIND
         STRAIGHT_FLUSH -> HandRanking.STRAIGHT_FLUSH
         ROYAL_FLUSH -> HandRanking.ROYAL_FLUSH
         else -> HandRanking.HIGH_CARD
+    }
+
+    /**
+     * The category [category] is reported under for [table]: four of a kind categories that
+     * pay the same on this table are folded together, so a Jacks or Better breakdown shows
+     * one "Four of a Kind" row rather than five.
+     */
+    fun displayCategory(category: Int, table: PayoutTable): Int = when (category) {
+        FOUR_ACES_KICKER ->
+            if (table.fourAcesWithKicker == table.fourAces) displayCategory(FOUR_ACES, table) else category
+        FOUR_LOW_KICKER ->
+            if (table.fourTwosToFoursWithKicker == table.fourTwosToFours) displayCategory(FOUR_LOW, table) else category
+        FOUR_ACES, FOUR_LOW -> if (table.paysFlatFourOfAKind) FOUR_OF_A_KIND else category
+        else -> category
+    }
+
+    fun label(category: Int, table: PayoutTable): String = when (category) {
+        LOW_PAIR -> "Low Pair"
+        // The only pair that pays is jacks or better, so call it that.
+        JACKS_OR_BETTER -> "Jacks or Better"
+        FOUR_OF_A_KIND -> if (table.paysFlatFourOfAKind) "Four of a Kind" else "Four 5s to Kings"
+        FOUR_LOW -> "Four 2s to 4s"
+        FOUR_LOW_KICKER -> "Four 2s to 4s with A-4 kicker"
+        FOUR_ACES -> "Four Aces"
+        FOUR_ACES_KICKER -> "Four Aces with 2-4 kicker"
+        else -> toHandRanking(category).displayName
     }
 
     /**
@@ -105,11 +142,22 @@ internal object HandScorer {
         var pairs = 0
         var trips = false
         var pairRank = 0
+        var quadRank = 0
+        var kicker = 0
         for (rank in 2..14) {
             when (rankCounts[rank]) {
-                4 -> return FOUR_OF_A_KIND
+                4 -> quadRank = rank
                 3 -> trips = true
                 2 -> { pairs++; pairRank = rank }
+                1 -> kicker = rank
+            }
+        }
+
+        if (quadRank != 0) {
+            return when {
+                quadRank == 14 -> if (kicker <= 4) FOUR_ACES_KICKER else FOUR_ACES
+                quadRank <= 4 -> if (kicker <= 4 || kicker == 14) FOUR_LOW_KICKER else FOUR_LOW
+                else -> FOUR_OF_A_KIND
             }
         }
 

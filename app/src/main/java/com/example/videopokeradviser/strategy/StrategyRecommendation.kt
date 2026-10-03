@@ -61,18 +61,14 @@ data class StrategyRecommendation(
         if (paying.isEmpty()) return "No draw from this hold can pay"
         
         if (optimalHold.holdPositions.size == 5) {
-            return "${outcomeName(paying.first())} is already made - nothing to draw for"
+            return "${paying.first().label} is already made - nothing to draw for"
         }
         
         val outcomes = paying.take(3).joinToString(", ") {
-            "${outcomeName(it)} (${formatChance(it.probability)})"
+            "${it.label} (${formatChance(it.probability)})"
         }
         return "Value comes mostly from: $outcomes"
     }
-    
-    // The only pair that pays is jacks or better, so call it that.
-    private fun outcomeName(outcome: ExpectedValueCalculator.EVBreakdown): String =
-        if (outcome.handType == HandRanking.PAIR) "Jacks or Better" else outcome.handType.displayName
     
     private fun formatChance(probability: Double): String {
         val percent = probability * 100
@@ -88,25 +84,11 @@ data class StrategyRecommendation(
     }
     
     fun getCurrentPayoutMessage(payoutTable: PayoutTable): String {
-        val payout = getHandPayout(currentHand, payoutTable)
+        val payout = payoutTable.payoutFor(originalCards)
         return if (payout > 0) {
             "Current hand pays: $payout coins (${currentHand.getDisplayString()})"
         } else {
             "Current hand: ${currentHand.getDisplayString()} (no payout)"
         }
-    }
-    
-    private fun getHandPayout(hand: PokerHand, payoutTable: PayoutTable): Int {
-        // Special handling for pairs - only Jacks or Better pay
-        if (hand.ranking == HandRanking.PAIR) {
-            val pairRank = hand.tieBreakers.firstOrNull()
-            return if (pairRank != null && pairRank.value >= 11) {
-                payoutTable.jacksOrBetter
-            } else {
-                0 // Low pairs don't pay
-            }
-        }
-        
-        return payoutTable.getPayoutForHand(hand.ranking)
     }
 }

@@ -55,9 +55,24 @@ Do this one before the casino.
 results screen, with a warning when the game is not Jacks or Better. The advice is still
 shown underneath the warning rather than withheld, and no other strategy exists yet.
 
-Bonus Poker is the natural second game. The preset that used to be called "8/5 Bonus Poker"
-was plain 8/5 Jacks or Better (flat 25 for four of a kind) and has been renamed. Real Bonus
-Poker needs rank-dependent four-of-a-kind payouts in `PayoutTable` and `HandScorer`.
+**Mostly done (Oct 2026, branch `other-game-support`):** Bonus Poker, Bonus Poker Deluxe,
+Double Bonus, Double Double Bonus and Triple Double Bonus are supported - `PayoutTable` and
+`HandScorer` now pay four of a kind by rank and kicker, and exact EV does the rest. Advice
+is withheld for any other game, and "Change game" on the results screen overrides the
+detection. Returns for all 29 presets come from `tools/paytable_return.c` and match the
+published figures (e.g. 8/5 Bonus 99.1660%, 10/7 Double Bonus 100.1725%, 9/6 Double Double
+Bonus 98.9808%).
+
+Still open:
+- **Deuces Wild and Joker Poker.** Wild cards need their own scorer and categories (and
+  Joker a 53-card deck); the pay tables also vary in more rows than full house / flush.
+- **Unmeasured: does the model name bonus games correctly?** The prompt was left alone.
+  A machine read as plain "Jacks or Better" when it is Bonus Poker gets Jacks or Better
+  advice with no warning. Needs real captures of bonus machines.
+- **Pay tables are matched by full house / flush only.** Enough for the presets, but e.g.
+  9/6/4 Double Bonus (straight pays 4) would be taken for 9/6/5. Reading the full pay table
+  from the photo would fix this and unlock arbitrary tables.
+- The game chooser and the no-advice state have not been looked at on the phone yet.
 
 ### Pay table returns were wrong (fixed Oct 2026)
 
@@ -183,7 +198,7 @@ A capture reads for about $0.003, so a few hundred calls costs under a dollar.
 
 ### Testing
 
-`./gradlew test` — 30 unit tests, all passing. They cover JSON mapping, uncertainty handling,
+`./gradlew test` — 60 unit tests, all passing. They cover JSON mapping, uncertainty handling,
 malformed replies, pay table matching, and strategy correctness. Nothing exercises the live
 API; that is deliberate, since it would cost money and need a key, but it means **the network
 path has no automated coverage**. The fixture `cards.jpg` plus the gallery flow is the

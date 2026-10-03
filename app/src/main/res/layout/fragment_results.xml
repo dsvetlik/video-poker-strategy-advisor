@@ -38,12 +38,21 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
+        <!-- Corrects a misread game, and sets it when cards were entered by hand -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/changeGameButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-12dp"
+            android:text="Change game" />
+
         <!-- The hand; cards are added programmatically -->
         <LinearLayout
             android:id="@+id/cardsContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="8dp"
             android:orientation="horizontal" />
 
         <TextView

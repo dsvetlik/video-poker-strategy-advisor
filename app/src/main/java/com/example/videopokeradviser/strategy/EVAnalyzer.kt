@@ -45,7 +45,7 @@ class EVAnalyzer(private val payoutTable: PayoutTable) {
                     expectedValue = detailedEV.totalExpectedValue,
                     evDifference = detailedEV.totalExpectedValue - optimalEV.totalExpectedValue,
                     topContributions = detailedEV.getTopContributions(3).map { contribution ->
-                        "${contribution.handType.displayName}: ${contribution.getProbabilityPercentage()} (${contribution.getContributionFormatted()} coins)"
+                        "${contribution.label}: ${contribution.getProbabilityPercentage()} (${contribution.getContributionFormatted()} coins)"
                     }
                 )
             }
@@ -97,7 +97,7 @@ class EVAnalyzer(private val payoutTable: PayoutTable) {
         report.appendLine("EXPECTED VALUE BREAKDOWN (Optimal Play):")
         optimalEV.getTopContributions().forEach { contribution ->
             if (contribution.contribution > 0) {
-                report.appendLine("• ${contribution.handType.displayName}: ${contribution.getProbabilityPercentage()} chance, ${contribution.payout}:1 payout → ${contribution.getContributionFormatted()} coins")
+                report.appendLine("• ${contribution.label}: ${contribution.getProbabilityPercentage()} chance, ${contribution.payout}:1 payout → ${contribution.getContributionFormatted()} coins")
             }
         }
         report.appendLine()
@@ -132,15 +132,7 @@ class EVAnalyzer(private val payoutTable: PayoutTable) {
     }
     
     private fun getCurrentHandPayout(hand: PokerHand): Int {
-        if (hand.ranking == HandRanking.PAIR) {
-            val pairRank = hand.tieBreakers.firstOrNull()
-            return if (pairRank != null && pairRank.value >= 11) {
-                payoutTable.jacksOrBetter
-            } else {
-                0
-            }
-        }
-        return payoutTable.getPayoutForHand(hand.ranking)
+        return payoutTable.payoutFor(hand.cards)
     }
     
     private fun Double.format(decimals: Int): String = String.format("%.${decimals}f", this)

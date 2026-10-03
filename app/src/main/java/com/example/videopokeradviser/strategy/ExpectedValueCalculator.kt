@@ -25,6 +25,8 @@ class ExpectedValueCalculator(private val payoutTable: PayoutTable) {
 
     data class EVBreakdown(
         val handType: HandRanking,
+        /** What the outcome is called on this pay table, e.g. "Four Aces". */
+        val label: String,
         val probability: Double,
         val payout: Int,
         val contribution: Double // probability * payout
@@ -49,14 +51,21 @@ class ExpectedValueCalculator(private val payoutTable: PayoutTable) {
     fun calculateDetailedEV(cards: List<Card>, holdPositions: Set<Int>): DetailedEV {
         require(cards.size == 5) { "Must provide exactly 5 cards" }
 
-        val counts = countOutcomes(cards, holdPositions)
-        val total = counts.sum().toDouble()
+        val scored = countOutcomes(cards, holdPositions)
+        val total = scored.sum().toDouble()
+
+        // Fold together the four of a kind categories this table does not tell apart.
+        val counts = LongArray(HandScorer.CATEGORY_COUNT)
+        scored.forEachIndexed { category, count ->
+            counts[HandScorer.displayCategory(category, payoutTable)] += count
+        }
 
         val breakdown = counts.mapIndexed { category, count ->
             val probability = if (total > 0) count / total else 0.0
             val payout = payouts[category]
             EVBreakdown(
                 handType = HandScorer.toHandRanking(category),
+                label = HandScorer.label(category, payoutTable),
                 probability = probability,
                 payout = payout,
                 contribution = probability * payout

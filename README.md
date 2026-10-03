@@ -22,23 +22,26 @@ all, you can retry, take another photo, or enter the hand by hand.
 
 ## Supported games
 
-**Jacks or Better only.** The app detects the game on screen and warns when it is something
-else, but the advice it shows is still Jacks or Better strategy and will be wrong in places
-for other games.
+Jacks or Better, Bonus Poker, Bonus Poker Deluxe, Double Bonus, Double Double Bonus and
+Triple Double Bonus. The app detects the game on screen; for anything else (Deuces Wild,
+Joker Poker and other variants) it says so and gives no advice rather than advice for the
+wrong game. "Change game" on the results screen corrects a misread game or pay table.
 
-Pay tables are read off the machine and the strategy follows them:
+Pay tables are read off the machine and the strategy follows them. Return with perfect
+play, by full house / flush payout:
 
-| Pay table (full house / flush) | Return with perfect play |
+| Game | Pay tables |
 |---|---|
-| 9/6 | 99.54% |
-| 9/5 | 98.45% |
-| 8/6 | 98.39% |
-| 8/5 | 97.30% |
-| 7/5 | 96.15% |
-| 6/5 | 95.00% |
+| Jacks or Better | 9/6 99.54% · 9/5 98.45% · 8/6 98.39% · 8/5 97.30% · 7/5 96.15% · 6/5 95.00% |
+| Bonus Poker | 8/5 99.17% · 7/5 98.01% · 6/5 96.87% |
+| Bonus Poker Deluxe | 9/6 99.64% · 9/5 98.55% · 8/6 98.49% · 8/5 97.40% · 7/5 96.25% · 6/5 95.36% |
+| Double Bonus | 10/7 100.17% · 10/6 98.88% · 9/7 99.11% · 9/6 97.81% |
+| Double Double Bonus | 10/6 100.07% · 9/6 98.98% · 9/5 97.87% · 8/5 96.79% · 7/5 95.71% · 6/5 94.66% |
+| Triple Double Bonus | 9/7 99.58% · 9/6 98.15% · 9/5 97.02% · 8/5 95.97% |
 
-A pay table that cannot be read, or is not in this list, falls back to 9/6 and the screen
-says so. The returns are computed exactly by `tools/paytable_return.c`.
+A pay table that cannot be read, or is not in this list, falls back to the game's usual
+table and the screen says so. The returns are computed exactly by
+`tools/paytable_return.c`.
 
 ## Requirements
 
@@ -131,7 +134,7 @@ The old code is in the git history.
 
 ## Known limitations
 
-- Only Jacks or Better is supported.
+- Wild card games (Deuces Wild, Joker Poker) are not supported.
 - Recognition needs connectivity.
 - Spades and clubs are occasionally confused at full confidence.
 - The API key is embedded in the build.

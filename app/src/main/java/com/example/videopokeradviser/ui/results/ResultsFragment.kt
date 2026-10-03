@@ -18,6 +18,7 @@ import com.example.videopokeradviser.recognition.CardRecognitionService
 import com.example.videopokeradviser.ui.correction.CardPickerSheet
 import com.example.videopokeradviser.ui.withTextSuits
 import com.example.videopokeradviser.strategy.*
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -38,6 +39,10 @@ class ResultsFragment : Fragment() {
     private val cardDisplayViews = mutableListOf<CardDisplayView>()
     private val strategyEngine = StrategyEngine()
     private var strategyJob: Job? = null
+
+    /** The machine's game when it is one the engine cannot play; no hold is shown for it. */
+    private var unsupportedGame: String? = null
+    private var gameDialog: androidx.appcompat.app.AlertDialog? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -66,6 +71,8 @@ class ResultsFragment : Fragment() {
             }
         }
         
+        binding.changeGameButton.setOnClickListener { showGameChooser() }
+
         displayMachineInfo()
         loadAndDisplayCards()
     }
@@ -113,49 +120,86 @@ class ResultsFragment : Fragment() {
                 "Same card twice",
                 "A hand cannot contain the same card twice. Tap one of them to correct it."
             )
+            unsupportedGame != null -> showNoRecommendation(
+                "No advice for this game",
+                "$unsupportedGame plays differently from the games I know, and advice for " +
+                    "another game would be wrong here. If the game was misread, use Change game."
+            )
             else -> calculateAndDisplayStrategy(hand)
         }
     }
 
-    /** Shows the game and pay table read off the machine, and applies the pay table. */
+    /**
+     * Shows the game and pay table and applies the pay table. Both come from what was read
+     * off the machine unless the user has chosen them, which always wins.
+     */
     private fun displayMachineInfo() {
         val detectedGame = arguments?.getString(ARG_GAME)
         val detectedLabel = arguments?.getString(ARG_PAYTABLE)
+        val chosenTable = arguments?.getString(ARG_CHOSEN_TABLE)?.let { PayoutTable.findPreset(it) }
 
-        // Use the pay table read off the machine when it matches a known preset;
-        // otherwise keep the default, since the wrong table gives the wrong advice.
-        val detectedTable = PayoutTable.fromDetectedLabel(detectedLabel)
-        if (detectedTable != null) {
-            strategyEngine.setPayoutTable(detectedTable)
-            android.util.Log.d("ResultsFragment", "Applied detected pay table: ${detectedTable.name}")
-        }
-        val table = strategyEngine.getCurrentPayoutTable()
+        // The model sometimes names the game only inside the pay table label.
+        val gameLabel = detectedGame ?: detectedLabel?.takeIf { GameVariant.fromLabel(it) != null }
+        val game = GameVariant.fromLabel(gameLabel)
+
+        // Use the pay table read off the machine when it matches a known preset; otherwise
+        // assume the game's usual one and say so, since the wrong table gives the wrong advice.
+        val detectedTable = game?.let { PayoutTable.fromDetectedLabel(detectedLabel, it) }
+        val table = chosenTable ?: detectedTable ?: PayoutTable.defaultFor(game ?: Game.JACKS_OR_BETTER)
+        strategyEngine.setPayoutTable(table)
+        android.util.Log.d("ResultsFragment", "Playing by pay table: ${table.name}")
+
+        unsupportedGame = gameLabel.takeIf { chosenTable == null && game == null }
+
         val payouts = "${table.fullHouse}/${table.flush}"
         val tableReturn = table.getExpectedReturn()
             ?.let { " · returns ${String.format("%.2f", it * 100)}% with perfect play" }
             .orEmpty()
 
-        // The model sometimes names the game only inside the pay table label.
-        val game = detectedGame
-            ?: GameVariant.JACKS_OR_BETTER.takeIf { GameVariant.isJacksOrBetter(detectedLabel) }
-
-        binding.gameText.text = game ?: "Game not detected"
-        binding.paytableText.text = when {
+        binding.gameText.text = when {
+            chosenTable != null -> chosenTable.game.displayName
+            game != null -> game.displayName
+            else -> gameLabel ?: "Game not detected"
+        }
+        val paytableLine = when {
+            chosenTable != null -> "Pay table $payouts$tableReturn · set by you"
+            unsupportedGame != null -> detectedLabel?.let { "Pay table read as \"$it\"" }
             detectedTable != null -> "Pay table $payouts$tableReturn"
-            !detectedLabel.isNullOrBlank() ->
+            // A label with no payouts in it is just the game's name again.
+            detectedLabel != null && detectedLabel.any { it.isDigit() } ->
                 "Pay table read as \"$detectedLabel\", which I don't know. Assuming $payouts$tableReturn"
             else -> "Pay table not readable. Assuming $payouts$tableReturn"
         }
+        binding.paytableText.text = paytableLine
+        binding.paytableText.visibility = if (paytableLine != null) View.VISIBLE else View.GONE
 
         val warning = when {
-            game == null -> "Assuming ${GameVariant.JACKS_OR_BETTER}. The advice is wrong in places for other games."
-            !GameVariant.isJacksOrBetter(game) ->
-                "Only ${GameVariant.JACKS_OR_BETTER} is supported so far. " +
-                    "The advice below is ${GameVariant.JACKS_OR_BETTER} strategy and will be wrong in places for this game."
+            chosenTable != null -> null
+            unsupportedGame != null -> "This game is not supported yet, so there is no hold advice."
+            gameLabel == null ->
+                "Assuming ${Game.JACKS_OR_BETTER.displayName}. The advice is wrong in places for other games."
             else -> null
         }
         binding.gameWarningText.text = warning
         binding.gameWarningText.visibility = if (warning != null) View.VISIBLE else View.GONE
+    }
+
+    /** Lets the user say which machine this is; the hold is recalculated for their choice. */
+    private fun showGameChooser() {
+        val presets = PayoutTable.getAllPresets()
+        val current = presets.indexOf(strategyEngine.getCurrentPayoutTable())
+            .takeIf { unsupportedGame == null } ?: -1
+
+        gameDialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Which machine is this?")
+            .setSingleChoiceItems(presets.map { it.name }.toTypedArray(), current) { dialog, which ->
+                arguments?.putString(ARG_CHOSEN_TABLE, presets[which].name)
+                dialog.dismiss()
+                displayMachineInfo()
+                loadAndDisplayCards()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun displayCards(cards: List<Card?>, confidences: List<Float>) {
@@ -276,6 +320,8 @@ class ResultsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        gameDialog?.dismiss()
+        gameDialog = null
         _binding = null
     }
 
@@ -284,6 +330,7 @@ class ResultsFragment : Fragment() {
         private const val ARG_CONFIDENCES = "card_confidences"
         private const val ARG_PAYTABLE = "detected_paytable"
         private const val ARG_GAME = "detected_game"
+        private const val ARG_CHOSEN_TABLE = "chosen_paytable"
 
         private const val CARD_MARGIN_DP = 3
         private const val ALTERNATIVES_SHOWN = 3

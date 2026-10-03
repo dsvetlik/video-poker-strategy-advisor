@@ -56,8 +56,8 @@ context (which cards are the dealt hand vs. the pay table), and it reads the pay
 | `strategy/StrategyEngine` | `getOptimalStrategy(cards)`. |
 | `strategy/ExpectedValueCalculator` | Exact EV by enumerating every draw. Decides the hold and supplies the displayed figures. |
 | `strategy/HandScorer` | Allocation-free scorer used only by the EV enumeration loop. |
-| `strategy/PayoutTable` | Presets (9/6, 9/5, 8/6, 8/5, 7/5, 6/5) + `fromDetectedLabel()` for pay tables read off screen. `getExpectedReturn()` holds exactly computed optimal-play returns; null for any other table. |
-| `strategy/GameVariant` | Whether the detected game is one the engine can advise on (only Jacks or Better). |
+| `strategy/PayoutTable` | Presets per game + `fromDetectedLabel(label, game)` for pay tables read off screen. Four of a kind has five payouts (5s-kings, 2s-4s, aces, and the last two with a kicker). `getExpectedReturn()` holds exactly computed optimal-play returns; null for any other table. |
+| `strategy/GameVariant` | `Game` enum and `GameVariant.fromLabel()`: which supported game a detected label is, or null. |
 | `ui/correction/CardPickerSheet` | Rank grid + suit row for setting a card. |
 
 The recognition layer only has to produce `List<Card>`; everything downstream is decoupled
@@ -97,9 +97,11 @@ Every wrong answer came back `certain: true`, so nothing was flagged for review 
 would have seen confident, wrong hold advice.
 
 Two fixes, both needed:
-- `CameraFragment.captureImage()` sets `imageCapture.targetRotation` at capture time.
-  Without it the rotation freezes at whatever it was when the camera was bound, and EXIF
-  reports the same value no matter how the phone is held.
+- `CameraFragment.captureImage()` sets `imageCapture.targetRotation` at capture time, from
+  an `OrientationEventListener` (the accelerometer). Without it the rotation freezes at
+  whatever it was when the camera was bound. The display rotation is **not** a substitute:
+  with auto-rotate off it is always portrait, so a landscape photo was tagged portrait and
+  `UprightBitmap` then turned it onto its side. Symptom: 6s and 9s swapped.
 - `utils/UprightBitmap` applies the EXIF rotation when decoding, on both the camera and
   gallery paths. Never call `BitmapFactory.decode*` directly for photos going to recognition.
 
@@ -131,8 +133,26 @@ was empty, the sheet reopens on the next empty card, so entering a hand by hand 
 taps per card.
 
 The top of the screen shows the detected game, the pay table and its return. For a game
-other than Jacks or Better the screen **warns but still shows Jacks or Better advice**.
-Revisit that when a second game is implemented.
+that is not supported the screen says so and **shows no hold advice**. "Change game" opens
+a list of every preset; a choice made there overrides what was detected, and is also how
+the game is set after manual entry (no game detected means Jacks or Better is assumed, with
+a warning).
+
+### Supported games
+
+Jacks or Better, Bonus Poker, Bonus Poker Deluxe, Double Bonus, Double Double Bonus and
+Triple Double Bonus. They are one engine: the games differ only in payouts, chiefly four of
+a kind by rank and kicker, so `HandScorer` reports five four-of-a-kind categories and exact
+EV does the rest. There is no per-game strategy code.
+
+Wild card games (Deuces Wild, Joker Poker) are **not** supported: they need a different
+scorer, and Joker Poker a 53-card deck. `GameVariant.fromLabel()` also rejects look-alikes
+with their own pay tables (Super Double Bonus, Double Bonus Plus, Aces and Faces, Ultimate
+X) rather than matching them to the nearest supported game.
+
+A pay table is still identified only by full house / flush within the detected game. The
+vision prompt was not changed for this, so how reliably the model names the bonus games is
+unmeasured.
 
 Suit symbols in text on the dark background go through `String.withTextSuits()`
 (`ui/SuitText.kt`). Without it Android draws them as emoji, and the black club and spade
@@ -215,7 +235,9 @@ Correct strategy: **hold the pair of 4s** (positions 3 and 4).
 - End-to-end: push `cards.jpg`, pick it from the gallery, confirm the hand and the hold advice.
 - Failure path: photograph anything that is not a poker screen → retry screen → "Enter cards
   manually" → five "?" cards, filled in one after another.
-- `GameVariantTest` — which detected game labels count as Jacks or Better.
+- `GameVariantTest` — detected game label → `Game`, and which labels are refused.
+- `BonusGameStrategyTest` — four-of-a-kind payouts by rank and kicker, and hands where the
+  bonus games play differently, against hand-computed EVs.
 
 ## Package Structure
 
