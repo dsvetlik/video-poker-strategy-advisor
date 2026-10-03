@@ -283,21 +283,27 @@ class StrategyEngineTest {
         )
         
         // Inside straight draw (less favorable) - should prefer high cards
-        // This is a judgment call - some might hold the straight draw
+        // Hold the two LOWEST unsuited high cards, not all three. The ace is discarded
+        // because it can only end a straight, so J-Q has more ways to improve.
+        // Exact EV: J-Q 0.4884, J-Q-A 0.4681. Matches the published rule, "2 unsuited high
+        // cards - if more than 2, pick the lowest 2". The old lookup table held all three.
         assertOptimalHold(
             hand("8h", "9s", "Jd", "Qc", "Ah"),
-            setOf(2, 3, 4), // Hold J-Q-A for high cards, not the inside straight
-            "Inside straight draw vs high cards"
+            setOf(2, 3),
+            "Three unsuited high cards - hold the lowest two"
         )
     }
     
     @Test
     fun testComplexDecisions() {
-        // Pair vs four-card flush draw
+        // Three to a royal beats four to a flush, which in turn beats the low pair.
+        // Exact EV: A-K-Q suited 1.3867, four to the flush 1.3404, the pair of sevens 0.8237.
+        // That ordering matches the published strategy; the old lookup table picked the
+        // four-flush, which cost 0.046 coins here.
         assertOptimalHold(
             hand("7h", "7s", "Ah", "Kh", "Qh"),
-            setOf(2, 3, 4, 0), // Four to flush usually beats low pair
-            "Low pair vs four-card flush draw"
+            setOf(2, 3, 4),
+            "Three to a royal beats four to a flush"
         )
         
         // Pair vs four-card straight draw

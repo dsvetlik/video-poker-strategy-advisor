@@ -10,13 +10,15 @@ class RecommendationEngine(private val payoutTable: PayoutTable) {
         // Evaluate current hand
         val currentHand = PokerHandEvaluator.evaluate(cards)
         
-        // Which cards to hold comes from the Wizard of Odds table, not from these EV
-        // numbers - the table is the authority on the decision.
-        val optimalHoldPositions = OptimalStrategyTable.getOptimalHold(cards)
-
-        // The EV figures are purely for display, but they must be real: an earlier version
-        // stamped the optimal play with a sentinel of 1000.0 so it would sort first, and
-        // that sentinel was shown to the user as "Expected value: 1000.00 coins".
+        // The hold with the highest expected value is, by definition, the right play.
+        //
+        // This replaced a lookup table of the Wizard of Odds *simple* strategy, for two
+        // reasons. It was measurably not optimal - it matched the best-EV hold on 289 of 300
+        // random hands, costing about 0.043 coins when it differed, the documented 99.46%
+        // versus 99.54% gap. And it was hard-coded for a 9/6 machine, so it could not respond
+        // to the pay table the app now detects. Reading the payouts means the advice follows
+        // the machine actually being played, which matters most on short-pay machines where
+        // the correct play shifts.
         val evCalculator = ExpectedValueCalculator(payoutTable)
         val evaluatedCombinations = HoldCombination.generateAllCombinations().map { holdPositions ->
             HoldCombination(
@@ -26,14 +28,17 @@ class RecommendationEngine(private val payoutTable: PayoutTable) {
             )
         }
 
-        // Keep the table's choice at the head of the list rather than sorting it there, so
-        // the recommendation never silently changes if a computed EV ranks something else
-        // higher.
-        val optimalHold = evaluatedCombinations.first { it.holdPositions == optimalHoldPositions }
-        val orderedCombinations = listOf(optimalHold) +
-            evaluatedCombinations
-                .filter { it.holdPositions != optimalHoldPositions }
-                .sortedByDescending { it.expectedValue }
+        // Ties are genuine - holding four aces and discarding the kicker is worth exactly the
+        // same as standing pat - so break them deterministically rather than letting the
+        // advice depend on iteration order. Prefer the smaller hold: drawing cannot cost
+        // anything at equal EV, it matches how these hands are conventionally played, and it
+        // is the hold that gains value under variants that pay a bonus for the right kicker.
+        val orderedCombinations = evaluatedCombinations.sortedWith(
+            compareByDescending<HoldCombination> { it.expectedValue }
+                .thenBy { it.holdPositions.size }
+                .thenBy { it.holdPositions.sorted().joinToString(",") }
+        )
+        val optimalHold = orderedCombinations.first()
 
         return StrategyRecommendation(
             optimalHold = optimalHold,

@@ -26,9 +26,13 @@ class JacksOrBetterStrategy(private val payoutTable: PayoutTable) {
         return recommendation
     }
     
+    /**
+     * Keyed in dealt order, deliberately. A recommendation names the cards to hold by their
+     * position, so the same five cards dealt in a different order are a different answer -
+     * sorting the key here would return hold positions pointing at the wrong cards.
+     */
     private fun createHandKey(cards: List<Card>): String {
-        return cards.sortedWith(compareBy({ it.rank.value }, { it.suit.ordinal }))
-            .joinToString("") { "${it.rank.symbol}${it.suit.symbol}" }
+        return cards.joinToString("") { "${it.rank.symbol}${it.suit.symbol}" }
     }
     
     fun clearCache() {

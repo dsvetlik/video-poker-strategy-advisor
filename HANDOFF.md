@@ -84,7 +84,7 @@ Covered by `ExpectedValueDisplayTest`. A related bug went with it: the alternati
 `drop(1)` on an EV-sorted list, assuming the recommended hold always ranked highest by
 computed EV; it now filters that hold out by position.
 
-### P0 — Consider replacing the strategy table with exact EV maximisation
+### ~~P0 — Replace the strategy table with exact EV maximisation~~ (done Oct 2026)
 
 Now that expected value is computed exactly and quickly (all 32 holds in 63 ms), the lookup
 table is no longer the only option for *deciding* the hold — and it is measurably not optimal.
@@ -111,10 +111,24 @@ Two reasons to switch anyway:
    full house payouts change the right play. Exact EV adapts automatically, because it reads
    the payouts.
 
-The change is small — pick the maximum-EV hold instead of calling `OptimalStrategyTable` —
-but it changes recommendations, and four of the existing `StrategyEngineTest` cases encode
-the table's answers, so they would need rewriting against exact EV. Worth doing deliberately,
-not in a rush before the trip.
+**Done.** The hold is now the maximum-EV hold, and `OptimalStrategyTable` has been deleted.
+Two `StrategyEngineTest` expectations encoded the table's mistakes and were corrected, each
+with the reasoning and the EV figures in a comment:
+
+- `7♥ 7♠ A♥ K♥ Q♥` — three to a royal (1.3867) beats four to a flush (1.3404). The table
+  held the four-flush.
+- `8♥ 9♠ J♦ Q♣ A♥` — hold the two *lowest* unsuited high cards, J-Q (0.4884), not all three
+  (0.4681). The table held all three.
+
+Both corrections agree with the published strategy ordering, so exact EV matches Wizard's
+documented rules more faithfully than the "simple strategy" table did.
+
+Ties are broken toward drawing: four aces plus a kicker returns 25 either way, and discarding
+the kicker is both conventional and the hold that gains value under kicker-bonus variants.
+
+Pay table sensitivity is now real. Over 400 random hands, 9/6 and 6/5 advise differently on
+3 — all marginal flush decisions, e.g. `K♠ A♠ 10♠ Q♥ 7♠` holds the four-flush on 9/6 but
+switches to three-to-a-royal on 6/5, since a 6/5 flush does not pay enough to chase.
 
 ### P1 — README.md still documents the deleted architecture
 

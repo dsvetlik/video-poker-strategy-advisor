@@ -10,8 +10,10 @@ the five dealt cards and applies Wizard of Odds optimal strategy.
 
 ## Project Status
 
-- **Strategy engine: complete.** Wizard of Odds optimal strategy (99.46% return) as lookup
-  tables. 100% pass rate on the strategy test suite.
+- **Strategy engine: complete.** Plays by exact expected value, enumerating all 32 holds
+  against every possible draw (~63 ms). Replaced the Wizard of Odds *simple* strategy lookup
+  tables (99.46%), which were also hard-coded for 9/6 and so could not follow the pay table
+  the app detects.
 - **Card recognition: rewritten (Oct 2026) to use the Claude vision API.** This replaced the
   template-matching + Tesseract OCR stack, which never exceeded ~30-40% accuracy.
 - **UI: complete.** Camera capture, gallery import, results with hold/discard indicators,
@@ -50,8 +52,9 @@ context (which cards are the dealt hand vs. the pay table), and it reads the pay
 |---|---|
 | `recognition/ClaudeVisionRecognizer` | The API call. Downscale → base64 → Messages API with a JSON schema → parse to `Card`s. `parseResponse()` is pure and unit tested. |
 | `recognition/CardRecognitionService` | Thin orchestrator. Maps model certainty to confidence, exposes the detected pay table. |
-| `strategy/StrategyEngine` | `getOptimalStrategy(cards)`. Unchanged by the rewrite. |
-| `strategy/OptimalStrategyTable` | Wizard of Odds lookup tables. |
+| `strategy/StrategyEngine` | `getOptimalStrategy(cards)`. |
+| `strategy/ExpectedValueCalculator` | Exact EV by enumerating every draw. Decides the hold and supplies the displayed figures. |
+| `strategy/HandScorer` | Allocation-free scorer used only by the EV enumeration loop. |
 | `strategy/PayoutTable` | Presets (9/6, 8/5, 7/5, 6/5) + `fromDetectedLabel()` for pay tables read off screen. |
 
 The recognition layer only has to produce `List<Card>`; everything downstream is decoupled

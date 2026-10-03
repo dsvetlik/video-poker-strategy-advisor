@@ -66,13 +66,13 @@ class ExpectedValueDisplayTest {
     }
 
     @Test
-    fun `the recommended hold still comes from the strategy table`() {
+    fun `the recommended hold is the one with the best expected value`() {
         // Holding the three fives, discarding J and 3.
         val recommendation = StrategyEngine().getOptimalStrategySync(threeOfAKind)
 
         assertEquals(setOf(0, 1, 2), recommendation.optimalHold.holdPositions)
         assertEquals(
-            OptimalStrategyTable.getOptimalHold(threeOfAKind),
+            recommendation.getEVComparison(32).first().holdCombination.holdPositions,
             recommendation.optimalHold.holdPositions
         )
     }

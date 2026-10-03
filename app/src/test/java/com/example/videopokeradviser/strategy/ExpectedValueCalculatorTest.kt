@@ -134,4 +134,38 @@ class ExpectedValueCalculatorTest {
         // The hold still has value through trips, full houses and quads.
         assertTrue(detailed.totalExpectedValue > 0.4)
     }
+
+    @Test
+    fun `advice follows the machine's pay table`() {
+        // Four to a flush against three to a royal. On 9/6 the flush is worth chasing; on
+        // 6/5 it pays too little and the royal draw wins. A strategy hard-coded for 9/6
+        // cannot express this, which is why the lookup table was replaced.
+        val hand = listOf(
+            c(Rank.KING, Suit.SPADES), c(Rank.ACE, Suit.SPADES), c(Rank.TEN, Suit.SPADES),
+            c(Rank.QUEEN, Suit.HEARTS), c(Rank.SEVEN, Suit.SPADES)
+        )
+
+        val onFullPay = RecommendationEngine(PayoutTable.FULL_PAY_9_6)
+            .getRecommendation(hand).optimalHold.holdPositions
+        val onShortPay = RecommendationEngine(PayoutTable.SHORT_6_5)
+            .getRecommendation(hand).optimalHold.holdPositions
+
+        assertEquals(setOf(0, 1, 2, 4), onFullPay)   // four to the flush
+        assertEquals(setOf(0, 1, 2), onShortPay)     // three to the royal
+    }
+
+    @Test
+    fun `a tie is broken by drawing rather than standing pat`() {
+        // Four aces plus a kicker: standing pat and discarding the kicker both return 25.
+        // Drawing costs nothing here and is what pays off under kicker-bonus variants.
+        val fourAces = listOf(
+            c(Rank.ACE, Suit.HEARTS), c(Rank.ACE, Suit.SPADES), c(Rank.ACE, Suit.DIAMONDS),
+            c(Rank.ACE, Suit.CLUBS), c(Rank.SEVEN, Suit.HEARTS)
+        )
+
+        val recommendation = StrategyEngine().getOptimalStrategySync(fourAces)
+
+        assertEquals(setOf(0, 1, 2, 3), recommendation.optimalHold.holdPositions)
+        assertEquals(25.0, recommendation.optimalHold.expectedValue, 1e-9)
+    }
 }
