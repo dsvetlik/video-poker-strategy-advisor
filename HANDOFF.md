@@ -84,6 +84,38 @@ Covered by `ExpectedValueDisplayTest`. A related bug went with it: the alternati
 `drop(1)` on an EV-sorted list, assuming the recommended hold always ranked highest by
 computed EV; it now filters that hold out by position.
 
+### P0 — Consider replacing the strategy table with exact EV maximisation
+
+Now that expected value is computed exactly and quickly (all 32 holds in 63 ms), the lookup
+table is no longer the only option for *deciding* the hold — and it is measurably not optimal.
+
+Cross-checked over 300 random hands against exact EV:
+
+| | |
+|---|---|
+| table agrees with the best-EV hold | 289 / 300 (96.3%) |
+| disagrees | 11 |
+| average cost when it disagrees | 0.043 coins |
+
+The disagreements are genuine gaps in the simplified strategy, mostly "4 to an inside
+straight with 3 high cards" (e.g. `9♦ A♠ K♦ J♣ 10♠` — the table holds A-K-J, the better play
+is the 10-J-K-A inside straight draw) and 3-to-a-flush cases. This is the documented cost of
+the Wizard of Odds *simple* strategy, 99.46% versus 99.54% optimal — not a bug.
+
+Two reasons to switch anyway:
+
+1. It would play optimally rather than near-optimally.
+2. **`OptimalStrategyTable` is hard-coded for 9/6.** The app now detects the machine's actual
+   pay table and feeds it to `StrategyEngine`, but the lookup table cannot respond to it —
+   on an 8/5 or 7/5 machine the advice is subtly wrong in exactly the spots where flush and
+   full house payouts change the right play. Exact EV adapts automatically, because it reads
+   the payouts.
+
+The change is small — pick the maximum-EV hold instead of calling `OptimalStrategyTable` —
+but it changes recommendations, and four of the existing `StrategyEngineTest` cases encode
+the table's answers, so they would need rewriting against exact EV. Worth doing deliberately,
+not in a rush before the trip.
+
 ### P1 — README.md still documents the deleted architecture
 
 It describes the Learning Template System as current. CLAUDE.md is up to date; README is not.
