@@ -103,10 +103,10 @@ class StrategyEngine {
 
 data class StrategyEngineInfo(
     val payoutTableName: String,
-    val expectedReturn: Double,
+    val expectedReturn: Double?,
     val cacheSize: Int
 ) {
     fun getReturnPercentage(): String {
-        return "${String.format("%.2f", expectedReturn * 100)}%"
+        return expectedReturn?.let { "${String.format("%.2f", it * 100)}%" } ?: "unknown"
     }
 }

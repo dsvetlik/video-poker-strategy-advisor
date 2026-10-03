@@ -6,28 +6,38 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.example.videopokeradviser.R
 import com.example.videopokeradviser.databinding.FragmentResultsBinding
 import com.example.videopokeradviser.model.Card
 import com.example.videopokeradviser.model.Rank
+import com.example.videopokeradviser.model.Suit
 import com.example.videopokeradviser.recognition.CardRecognitionService
-import com.example.videopokeradviser.ui.correction.UserCorrectionFragment
+import com.example.videopokeradviser.ui.correction.CardPickerSheet
+import com.example.videopokeradviser.ui.withTextSuits
 import com.example.videopokeradviser.strategy.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
+/**
+ * Shows the hand that was read, the machine it was read from, and which cards to hold.
+ *
+ * The recommendation needs no confirmation step: it appears as soon as there is a full hand
+ * and is recalculated whenever a card is corrected.
+ */
 class ResultsFragment : Fragment() {
 
     private var _binding: FragmentResultsBinding? = null
     private val binding get() = _binding!!
     
-    private var recognizedCards: List<CardRecognitionService.RecognizedCard> = emptyList()
-    private var cardConfidences: List<Float> = emptyList()
     private var strategyRecommendation: StrategyRecommendation? = null
     private val cardDisplayViews = mutableListOf<CardDisplayView>()
-    private var showingAlternatives = false
     private val strategyEngine = StrategyEngine()
+    private var strategyJob: Job? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -41,204 +51,170 @@ class ResultsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         
-        setupClickListeners()
-        setupFragmentResultListeners()
-        loadAndDisplayCards()
-    }
-    
-    private fun setupFragmentResultListeners() {
-        // Listen for card correction results
-        parentFragmentManager.setFragmentResultListener("card_correction_result", this) { _, bundle ->
-            val cardIndex = bundle.getInt("card_index")
-            val correctedRank = bundle.getString("corrected_rank")
-            val correctedSuit = bundle.getString("corrected_suit")
-            
-            if (correctedRank != null && correctedSuit != null) {
-                updateCorrectedCard(cardIndex, correctedRank, correctedSuit)
-            }
-        }
-    }
-    
-    private fun updateCorrectedCard(cardIndex: Int, rankName: String, suitName: String) {
-        try {
-            val correctedCard = Card(
-                Rank.valueOf(rankName),
-                com.example.videopokeradviser.model.Suit.valueOf(suitName)
-            )
-            
-            // Update the arguments with corrected card
-            arguments?.let { args ->
-                val displayCards = args.getParcelableArrayList<Card?>("display_cards")?.toMutableList()
-                val validCards = args.getParcelableArrayList<Card>("recognized_cards")?.toMutableList()
-                val cardIsValid = args.getBooleanArray("card_is_valid")?.toMutableList()
-                
-                if (displayCards != null && cardIndex < displayCards.size) {
-                    displayCards[cardIndex] = correctedCard
-                    
-                    // Update valid cards list
-                    if (validCards != null && cardIsValid != null) {
-                        // Add to valid cards if not already there
-                        val validCount = cardIsValid.count { it }
-                        if (cardIndex >= validCount) {
-                            validCards.add(correctedCard)
-                        } else {
-                            // Replace existing valid card at position
-                            val validIndex = cardIsValid.take(cardIndex + 1).count { it } - 1
-                            if (validIndex >= 0 && validIndex < validCards.size) {
-                                validCards[validIndex] = correctedCard
-                            }
-                        }
-                        
-                        // Mark card as valid
-                        cardIsValid[cardIndex] = true
-                        
-                        // Update arguments
-                        args.putParcelableArrayList("display_cards", ArrayList(displayCards))
-                        args.putParcelableArrayList("recognized_cards", ArrayList(validCards))
-                        args.putBooleanArray("card_is_valid", cardIsValid.toBooleanArray())
-                        args.putInt("valid_card_count", validCards.size)
-                    }
-                    
-                    // Reset strategy to force recalculation
-                    strategyRecommendation = null
-                    
-                    // Refresh display
-                    loadAndDisplayCards()
-                    
-                    android.widget.Toast.makeText(requireContext(), 
-                        "Card $cardIndex updated to ${correctedCard}", 
-                        android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-        } catch (e: Exception) {
-            android.util.Log.e("ResultsFragment", "Error updating corrected card", e)
-            android.widget.Toast.makeText(requireContext(), 
-                "Error updating card: ${e.message}", 
-                android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-    
-    override fun onResume() {
-        super.onResume()
-        // Refresh display when returning from correction interface
-        // Reset strategy recommendation to force recalculation
-        strategyRecommendation = null
-        loadAndDisplayCards()
-    }
-    
-    private fun loadAndDisplayCards() {
-        // Get arguments passed from CameraFragment
-        arguments?.let { args ->
-            val validCards = args.getParcelableArrayList<Card>("recognized_cards")
-            val displayCards = args.getParcelableArrayList<Card>("display_cards")
-            val confidences = args.getFloatArray("card_confidences")?.toList() ?: emptyList()
-            val cardIsValid = args.getBooleanArray("card_is_valid")?.toList() ?: emptyList()
-            val hasFailedCards = args.getBoolean("has_failed_cards", false)
-            val totalCardCount = args.getInt("total_card_count", 5)
-            val validCardCount = args.getInt("valid_card_count", validCards?.size ?: 0)
-            
-            // Use display cards for UI (includes placeholders), valid cards for strategy
-            val cardsToDisplay = displayCards ?: validCards
-            
-            if (cardsToDisplay != null) {
-                cardConfidences = confidences
-
-                displayRecognizedCards(cardsToDisplay, confidences, cardIsValid)
-                
-                // Always show confirmation message - require user confirmation for strategy
-                showPartialRecognitionMessage(validCardCount, totalCardCount)
-            }
-        }
-    }
-
-    private fun setupClickListeners() {
         binding.analyzeAgainButton.setOnClickListener {
             // Navigate back to camera
             parentFragmentManager.popBackStack()
         }
         
-        binding.showAlternativesButton.setOnClickListener {
-            toggleAlternatives()
+        parentFragmentManager.setFragmentResultListener(CardPickerSheet.RESULT_KEY, this) { _, bundle ->
+            val cardIndex = bundle.getInt("card_index")
+            val correctedRank = bundle.getString("corrected_rank")
+            val correctedSuit = bundle.getString("corrected_suit")
+            
+            if (correctedRank != null && correctedSuit != null) {
+                updateCorrectedCard(cardIndex, Card(Rank.valueOf(correctedRank), Suit.valueOf(correctedSuit)))
+            }
         }
         
-        // Help learn button removed - individual card corrections are sufficient
+        displayMachineInfo()
+        loadAndDisplayCards()
+    }
+    
+    /** The hand as currently known; null where a card still has to be entered. */
+    private fun currentCards(): List<Card?> =
+        arguments?.getParcelableArrayList<Card?>(ARG_CARDS) ?: emptyList()
+    
+    private fun updateCorrectedCard(cardIndex: Int, correctedCard: Card) {
+        val args = arguments ?: return
+        val cards = currentCards().toMutableList()
+        if (cardIndex !in cards.indices) return
+        
+        val wasMissing = cards[cardIndex] == null
+        cards[cardIndex] = correctedCard
+        args.putParcelableArrayList(ARG_CARDS, ArrayList(cards))
+        
+        // The user set this card, so it is no longer in doubt
+        args.getFloatArray(ARG_CONFIDENCES)?.let { confidences ->
+            if (cardIndex < confidences.size) confidences[cardIndex] = 1.0f
+        }
+        
+        loadAndDisplayCards()
+        
+        // Entering a hand by hand: move straight on to the next empty card
+        if (wasMissing) {
+            val nextMissing = cards.indexOfFirst { it == null }
+            if (nextMissing >= 0) openCardPicker(nextMissing)
+        }
+    }
+    
+    private fun loadAndDisplayCards() {
+        val cards = currentCards()
+        val confidences = arguments?.getFloatArray(ARG_CONFIDENCES)?.toList() ?: emptyList()
+
+        displayCards(cards, confidences)
+        showCardsHint(cards, confidences)
+
+        strategyJob?.cancel()
+        strategyRecommendation = null
+        val hand = cards.filterNotNull()
+        when {
+            hand.size != 5 -> showAwaitingCards(cards.size - hand.size)
+            hand.toSet().size != 5 -> showNoRecommendation(
+                "Same card twice",
+                "A hand cannot contain the same card twice. Tap one of them to correct it."
+            )
+            else -> calculateAndDisplayStrategy(hand)
+        }
     }
 
-    private fun displayRecognizedCards(cards: List<Card?>, confidences: List<Float> = emptyList(), cardIsValid: List<Boolean> = emptyList()) {
-        // Clear existing views
+    /** Shows the game and pay table read off the machine, and applies the pay table. */
+    private fun displayMachineInfo() {
+        val detectedGame = arguments?.getString(ARG_GAME)
+        val detectedLabel = arguments?.getString(ARG_PAYTABLE)
+
+        // Use the pay table read off the machine when it matches a known preset;
+        // otherwise keep the default, since the wrong table gives the wrong advice.
+        val detectedTable = PayoutTable.fromDetectedLabel(detectedLabel)
+        if (detectedTable != null) {
+            strategyEngine.setPayoutTable(detectedTable)
+            android.util.Log.d("ResultsFragment", "Applied detected pay table: ${detectedTable.name}")
+        }
+        val table = strategyEngine.getCurrentPayoutTable()
+        val payouts = "${table.fullHouse}/${table.flush}"
+        val tableReturn = table.getExpectedReturn()
+            ?.let { " · returns ${String.format("%.2f", it * 100)}% with perfect play" }
+            .orEmpty()
+
+        // The model sometimes names the game only inside the pay table label.
+        val game = detectedGame
+            ?: GameVariant.JACKS_OR_BETTER.takeIf { GameVariant.isJacksOrBetter(detectedLabel) }
+
+        binding.gameText.text = game ?: "Game not detected"
+        binding.paytableText.text = when {
+            detectedTable != null -> "Pay table $payouts$tableReturn"
+            !detectedLabel.isNullOrBlank() ->
+                "Pay table read as \"$detectedLabel\", which I don't know. Assuming $payouts$tableReturn"
+            else -> "Pay table not readable. Assuming $payouts$tableReturn"
+        }
+
+        val warning = when {
+            game == null -> "Assuming ${GameVariant.JACKS_OR_BETTER}. The advice is wrong in places for other games."
+            !GameVariant.isJacksOrBetter(game) ->
+                "Only ${GameVariant.JACKS_OR_BETTER} is supported so far. " +
+                    "The advice below is ${GameVariant.JACKS_OR_BETTER} strategy and will be wrong in places for this game."
+            else -> null
+        }
+        binding.gameWarningText.text = warning
+        binding.gameWarningText.visibility = if (warning != null) View.VISIBLE else View.GONE
+    }
+
+    private fun displayCards(cards: List<Card?>, confidences: List<Float>) {
         binding.cardsContainer.removeAllViews()
         cardDisplayViews.clear()
         
-        // Create card display views
+        val margin = (CARD_MARGIN_DP * resources.displayMetrics.density).roundToInt()
         cards.forEachIndexed { index, card ->
             val cardView = CardDisplayView(requireContext())
-            val confidence = confidences.getOrNull(index) ?: 1.0f
-            val isValid = cardIsValid.getOrNull(index) ?: (card != null)
+            cardView.setCardWithConfidence(card, confidences.getOrNull(index) ?: 1.0f, index)
+            cardView.setOnCardClickListener { cardIndex -> openCardPicker(cardIndex) }
             
-            if (isValid && card != null) {
-                // Show recognized card normally
-                cardView.setCardWithConfidence(card, confidence, index)
-            } else {
-                // Show as unrecognized (null card) with actual confidence to trigger appropriate UI
-                cardView.setCardWithConfidence(null, confidence, index)
-            }
-            
-            // Debug logging
-            android.util.Log.d("ResultsFragment", "Card $index: ${if (isValid) "VALID" else "INVALID"} - $card (confidence: ${String.format("%.2f", confidence)})")
-            
-            cardView.setOnFixButtonClickListener { cardIndex ->
-                navigateToCardCorrection(cardIndex)
-            }
-            
-            val layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                weight = 1f
-                setMargins(4, 0, 4, 0)
-            }
+            val layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams.setMargins(margin, 0, margin, 0)
             
             binding.cardsContainer.addView(cardView, layoutParams)
             cardDisplayViews.add(cardView)
         }
     }
 
-    private fun calculateAndDisplayStrategy(cards: List<Card>) {
-        if (cards.size != 5) {
-            showError("Invalid hand: Need exactly 5 cards")
-            return
+    private fun showCardsHint(cards: List<Card?>, confidences: List<Float>) {
+        val unsure = cards.indices.filter { index ->
+            cards[index] != null && (confidences.getOrNull(index) ?: 1.0f) < CardDisplayView.REVIEW_THRESHOLD
         }
-        
-        // Use the pay table read off the machine when it matches a known preset;
-        // otherwise keep the default, since the wrong table gives the wrong advice.
-        val detectedTable = PayoutTable.fromDetectedLabel(arguments?.getString("detected_paytable"))
-        if (detectedTable != null) {
-            strategyEngine.setPayoutTable(detectedTable)
-            android.util.Log.d("ResultsFragment", "Applied detected pay table: ${detectedTable.name}")
+        if (unsure.isEmpty()) {
+            binding.cardsHintText.text =
+                if (cards.any { it == null }) "Tap a ? card to enter it" else "Tap any card to correct it"
+            binding.cardsHintText.setTextColor(ContextCompat.getColor(requireContext(), R.color.on_surface_variant))
+        } else {
+            val positions = unsure.joinToString(", ") { "${it + 1}" }
+            binding.cardsHintText.text =
+                "Not sure about card${if (unsure.size > 1) "s" else ""} $positions - check and tap to correct"
+            binding.cardsHintText.setTextColor(ContextCompat.getColor(requireContext(), R.color.warning))
         }
+    }
 
-        viewLifecycleOwner.lifecycleScope.launch {
+    private fun calculateAndDisplayStrategy(cards: List<Card>) {
+        strategyJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val recommendation = strategyEngine.getOptimalStrategy(cards)
                 strategyRecommendation = recommendation
                 displayStrategy(recommendation)
                 updateCardHoldStates(recommendation.decision)
-                
+                showAlternatives(recommendation)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                showError("Error calculating strategy: ${e.message}")
+                showNoRecommendation("No recommendation", "Error calculating strategy: ${e.message}")
             }
         }
     }
 
     private fun displayStrategy(recommendation: StrategyRecommendation) {
-        // Main recommendation
-        binding.holdMessage.text = recommendation.getHoldMessage()
+        binding.holdMessage.text = recommendation.getHoldMessage().withTextSuits()
         binding.expectedValueText.text = recommendation.getExpectedValueMessage()
         binding.reasoningText.text = recommendation.decision.reasoning
-        
-        // Current hand information
-        binding.currentHandText.text = recommendation.currentHand.getDisplayString()
-        binding.currentPayoutText.text = recommendation.getCurrentPayoutMessage(recommendation.payoutTable)
+        binding.currentHandText.text = recommendation.getCurrentPayoutMessage(recommendation.payoutTable)
+        binding.expectedValueText.visibility = View.VISIBLE
+        binding.currentHandText.visibility = View.VISIBLE
     }
 
     private fun updateCardHoldStates(decision: HoldDiscardDecision) {
@@ -251,146 +227,52 @@ class ResultsFragment : Fragment() {
         }
     }
 
-    private fun toggleAlternatives() {
-        // Check if this is a strategy request (when no strategy is calculated yet)
-        if (strategyRecommendation == null) {
-            // User is confirming cards and requesting strategy calculation
-            val displayCards = arguments?.getParcelableArrayList<Card?>("display_cards")
+    /** Lists the next best holds with how much each gives up against the recommended one. */
+    private fun showAlternatives(recommendation: StrategyRecommendation) {
+        binding.alternativesContainer.removeAllViews()
+        
+        // Exclude the recommended hold explicitly rather than assuming it sorts first.
+        val best = recommendation.optimalHold
+        val alternatives = recommendation.allCombinations
+            .filter { it.holdPositions != best.holdPositions }
+            .sortedByDescending { it.expectedValue }
+            .take(ALTERNATIVES_SHOWN)
+        
+        alternatives.forEach { combination ->
+            val view = layoutInflater.inflate(R.layout.item_alternative_strategy, binding.alternativesContainer, false)
+            val decision = HoldDiscardDecision.fromHoldCombination(combination, recommendation.originalCards)
+            val shortfall = best.expectedValue - combination.expectedValue
             
-            if (displayCards != null && displayCards.size == 5) {
-                // Check if all cards are recognized (not null)
-                val allCardsRecognized = displayCards.all { it != null }
-                
-                if (allCardsRecognized) {
-                    // Calculate strategy with confirmed cards
-                    val confirmedCards = displayCards.filterNotNull()
-                    calculateAndDisplayStrategy(confirmedCards)
-                    binding.showAlternativesButton.text = "Show Alternatives"
-                    
-                    // Individual card corrections are sufficient - no need for general help
-                    
-                    // Show success message
-                    android.widget.Toast.makeText(requireContext(), 
-                        "Cards confirmed! Here's your optimal strategy.", 
-                        android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    // Show error if trying to get strategy with unrecognized cards
-                    val unrecognizedCount = displayCards.count { it == null }
-                    android.widget.Toast.makeText(requireContext(), 
-                        "Please fix the $unrecognizedCount unrecognized cards (shown as '?') before getting strategy advice", 
-                        android.widget.Toast.LENGTH_LONG).show()
-                }
-                return
-            }
+            view.findViewById<TextView>(R.id.alternativeHoldText).text = decision.getDecisionSummary().withTextSuits()
+            view.findViewById<TextView>(R.id.alternativeEVText).text =
+                "${String.format("%.2f", combination.expectedValue)}  (−${String.format("%.2f", shortfall)})"
+            
+            binding.alternativesContainer.addView(view)
         }
-        
-        // Normal alternatives toggle behavior
-        showingAlternatives = !showingAlternatives
-        
-        if (showingAlternatives) {
-            showAlternatives()
-            binding.showAlternativesButton.text = "Hide Alternatives"
-        } else {
-            binding.alternativesCard.visibility = View.GONE
-            binding.showAlternativesButton.text = "Show Alternatives"
-        }
+        binding.alternativesSection.visibility = if (alternatives.isEmpty()) View.GONE else View.VISIBLE
     }
 
-    private fun showAlternatives() {
-        strategyRecommendation?.let { recommendation ->
-            binding.alternativesCard.visibility = View.VISIBLE
-            binding.alternativesContainer.removeAllViews()
-            
-            // Exclude the recommended hold explicitly - dropping the first entry assumed it
-            // always ranked highest by computed EV, which is not guaranteed.
-            val alternatives = recommendation.getEVComparison(6)
-                .filter { it.holdCombination.holdPositions != recommendation.optimalHold.holdPositions }
-                .take(4)
-            
-            alternatives.forEach { detailedEV ->
-                val alternativeView = createAlternativeView(detailedEV, recommendation.originalCards)
-                binding.alternativesContainer.addView(alternativeView)
-            }
-        }
-    }
-
-    private fun createAlternativeView(detailedEV: ExpectedValueCalculator.DetailedEV, originalCards: List<Card>): View {
-        val inflater = LayoutInflater.from(requireContext())
-        val view = inflater.inflate(R.layout.item_alternative_strategy, binding.alternativesContainer, false)
-        
-        val holdText = view.findViewById<TextView>(R.id.alternativeHoldText)
-        val evText = view.findViewById<TextView>(R.id.alternativeEVText)
-        val reasoningText = view.findViewById<TextView>(R.id.alternativeReasoningText)
-        
-        val decision = HoldDiscardDecision.fromHoldCombination(detailedEV.holdCombination, originalCards)
-        
-        holdText.text = decision.getDecisionSummary()
-        evText.text = "EV: ${String.format("%.2f", detailedEV.totalExpectedValue)} coins"
-        reasoningText.text = decision.reasoning
-        
-        return view
-    }
-
-    private fun showError(message: String) {
-        binding.holdMessage.text = "Error"
-        binding.expectedValueText.text = message
-        binding.reasoningText.text = ""
-        binding.currentHandText.text = "Unable to analyze hand"
-        binding.currentPayoutText.text = ""
+    private fun showNoRecommendation(headline: String, detail: String) {
+        binding.holdMessage.text = headline
+        binding.reasoningText.text = detail
+        binding.expectedValueText.visibility = View.GONE
+        binding.currentHandText.visibility = View.GONE
+        binding.alternativesSection.visibility = View.GONE
     }
     
-    private fun showPartialRecognitionMessage(recognizedCount: Int, totalCount: Int) {
-        // Always show confirmation message regardless of count
-        binding.holdMessage.text = "Confirm Cards Are Correct"
-        binding.expectedValueText.text = "" // Remove recognition count text
-        binding.reasoningText.text = "Please verify the cards above are correctly identified. Tap any incorrect cards to fix them."
-        binding.currentHandText.text = "Ready for strategy advice?"
-        binding.currentPayoutText.text = ""
-        
-        // Always enable strategy button but require confirmation
-        binding.showAlternativesButton.text = "Confirm & Get Strategy"
-        binding.showAlternativesButton.isEnabled = true
-    }
-    
-    private fun allCardsHaveHighConfidence(confidences: List<Float>): Boolean {
-        // Require all cards to have confidence above 70% for strategy calculation
-        return confidences.all { it >= 0.7f }
-    }
-    
-    // showLearningHelpIfNeeded() removed - individual card corrections are sufficient
-    
-    private fun navigateToCardCorrection(cardIndex: Int = 0) {
-        // Navigate to correction for specific card
-        val cards = arguments?.getParcelableArrayList<Card>("recognized_cards")
-        val displayCards = arguments?.getParcelableArrayList<Card>("display_cards")
-        val cardIsValid = arguments?.getBooleanArray("card_is_valid")?.toList() ?: emptyList()
-        
-        // Use display cards to get the card at the position (which might be placeholder for failed recognition)
-        val displayCard = displayCards?.getOrNull(cardIndex)
-        val isValid = cardIsValid.getOrNull(cardIndex) ?: false
-        val confidence = cardConfidences.getOrNull(cardIndex) ?: 0f
-        
-        // For failed recognition, pass null for rank/suit so user can select the correct card
-        val (rankName, suitName) = if (isValid && displayCard != null) {
-            displayCard.rank.name to displayCard.suit.name
-        } else {
-            null to null
-        }
-        
-        val correctionFragment = UserCorrectionFragment.newInstance(
-            recognizedRank = rankName,
-            recognizedSuit = suitName,
-            confidence = confidence,
-            cardIndex = cardIndex
+    /** Recognition failed or was incomplete: the hand has to be filled in by hand first. */
+    private fun showAwaitingCards(missingCount: Int) {
+        showNoRecommendation(
+            "Enter the missing card${if (missingCount > 1) "s" else ""}",
+            "Tap a ? card to set it. The recommendation appears as soon as all five are filled in."
         )
-        
-        parentFragmentManager.beginTransaction()
-            .replace(R.id.fragment_container, correctionFragment)
-            .addToBackStack("card_correction")
-            .commit()
     }
     
-    // navigateToGeneralCardCorrection() removed - individual card corrections are sufficient
+    private fun openCardPicker(cardIndex: Int) {
+        if (parentFragmentManager.isStateSaved) return
+        CardPickerSheet.newInstance(cardIndex, currentCards().getOrNull(cardIndex))
+            .show(parentFragmentManager, "card_picker")
+    }
 
     override fun onDestroyView() {
         super.onDestroyView()
@@ -398,41 +280,27 @@ class ResultsFragment : Fragment() {
     }
 
     companion object {
-        fun newInstance(recognizedCards: List<Card>, confidences: List<Float> = emptyList()): ResultsFragment {
-            val fragment = ResultsFragment()
-            val args = Bundle().apply {
-                putParcelableArrayList("recognized_cards", ArrayList(recognizedCards))
-                putFloatArray("card_confidences", confidences.toFloatArray())
-            }
-            fragment.arguments = args
-            return fragment
-        }
-        
-        // New method to handle partial recognition results
+        private const val ARG_CARDS = "display_cards"
+        private const val ARG_CONFIDENCES = "card_confidences"
+        private const val ARG_PAYTABLE = "detected_paytable"
+        private const val ARG_GAME = "detected_game"
+
+        private const val CARD_MARGIN_DP = 3
+        private const val ALTERNATIVES_SHOWN = 3
+
+        /** Cards that could not be read are passed as null and entered by hand. */
         fun newInstanceFromRecognition(
             recognizedCards: List<CardRecognitionService.RecognizedCard>,
-            detectedPaytable: String? = null
+            detectedPaytable: String? = null,
+            detectedGame: String? = null
         ): ResultsFragment {
             val fragment = ResultsFragment()
-            val args = Bundle().apply {
-                // Don't use placeholder cards - use actual recognized cards or null
-                val cardsForDisplay = recognizedCards.map { it.card }
-                val allConfidences = recognizedCards.map { it.confidence }
-                
-                // Only put successfully recognized cards for strategy calculation  
-                val validCards = recognizedCards.mapNotNull { it.card }
-                val validCount = validCards.size
-                
-                putParcelableArrayList("recognized_cards", ArrayList(validCards))
-                putParcelableArrayList("display_cards", ArrayList(cardsForDisplay))
-                putFloatArray("card_confidences", allConfidences.toFloatArray())
-                putBooleanArray("card_is_valid", recognizedCards.map { it.card != null }.toBooleanArray())
-                putBoolean("has_failed_cards", recognizedCards.any { it.card == null })
-                putInt("total_card_count", recognizedCards.size)
-                putInt("valid_card_count", validCount)  // Actual count of recognized cards
-                detectedPaytable?.let { putString("detected_paytable", it) }
+            fragment.arguments = Bundle().apply {
+                putParcelableArrayList(ARG_CARDS, ArrayList(recognizedCards.map { it.card }))
+                putFloatArray(ARG_CONFIDENCES, recognizedCards.map { it.confidence }.toFloatArray())
+                detectedPaytable?.let { putString(ARG_PAYTABLE, it) }
+                detectedGame?.let { putString(ARG_GAME, it) }
             }
-            fragment.arguments = args
             return fragment
         }
     }

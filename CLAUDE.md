@@ -16,8 +16,9 @@ the five dealt cards and applies Wizard of Odds optimal strategy.
   the app detects.
 - **Card recognition: rewritten (Oct 2026) to use the Claude vision API.** This replaced the
   template-matching + Tesseract OCR stack, which never exceeded ~30-40% accuracy.
-- **UI: complete.** Camera capture, gallery import, results with hold/discard indicators,
-  per-card manual correction.
+- **UI: complete, restyled Oct 2026.** Camera capture, gallery import, results with the hold
+  shown on the cards, per-card correction in a bottom sheet. Material 3 on XML Views with a
+  fixed dark palette (`values/colors.xml`, `values/themes.xml`).
 
 ## Architecture
 
@@ -29,7 +30,7 @@ the five dealt cards and applies Wizard of Odds optimal strategy.
       ↓
 📋 ResultsFragment → StrategyEngine → hold/discard recommendation
       ↓
-🔧 UserCorrectionFragment (fix any card; also the manual-entry path when offline)
+🔧 CardPickerSheet (bottom sheet: fix any card; also the manual-entry path when offline)
 ```
 
 No image preprocessing, cropping, or region detection happens anywhere. The whole frame
@@ -55,7 +56,9 @@ context (which cards are the dealt hand vs. the pay table), and it reads the pay
 | `strategy/StrategyEngine` | `getOptimalStrategy(cards)`. |
 | `strategy/ExpectedValueCalculator` | Exact EV by enumerating every draw. Decides the hold and supplies the displayed figures. |
 | `strategy/HandScorer` | Allocation-free scorer used only by the EV enumeration loop. |
-| `strategy/PayoutTable` | Presets (9/6, 8/5, 7/5, 6/5) + `fromDetectedLabel()` for pay tables read off screen. |
+| `strategy/PayoutTable` | Presets (9/6, 9/5, 8/6, 8/5, 7/5, 6/5) + `fromDetectedLabel()` for pay tables read off screen. `getExpectedReturn()` holds exactly computed optimal-play returns; null for any other table. |
+| `strategy/GameVariant` | Whether the detected game is one the engine can advise on (only Jacks or Better). |
+| `ui/correction/CardPickerSheet` | Rank grid + suit row for setting a card. |
 
 The recognition layer only has to produce `List<Card>`; everything downstream is decoupled
 behind that.
@@ -75,8 +78,7 @@ algorithm.
 
 Once recognition moved to the full frame, the crops had no job left except thumbnails on the
 correction screen, which were wrong 39% of the time. Removing OpenCV took the APK from
-**64.3 MB to 7.4 MB**. The correction screen now renders the selected card from the model
-instead, which updates live as the spinners change.
+**64.3 MB to 7.4 MB**.
 
 ### Photos must be upright before they are sent
 
@@ -112,9 +114,35 @@ Ranks have been reliable throughout. Worth a glance before confirming a hand.
 
 ### Confidence model
 
-The vision model returns `certain: true/false` per card, mapped to 1.0 / 0.5. The results
-screen already flags anything below 0.7 with a Fix button, so uncertain cards surface for
-review without any extra UI.
+The vision model returns `certain: true/false` per card, mapped to 1.0 / 0.5. Anything below
+0.7 (`CardDisplayView.REVIEW_THRESHOLD`) keeps a warning icon on the card and turns the hint
+line under the hand into "Not sure about card N". A card the user corrects goes to 1.0.
+
+### Results screen
+
+The recommendation shows as soon as the screen opens - there is no confirm step. The advice
+is on the cards themselves: held cards get a HOLD label and gold outline, discards are
+dimmed. Below that, the hold with its EV, then the next three holds with how much each gives
+up. With fewer than five cards (recognition failed) or a duplicate card, it asks for the fix
+instead of advising.
+
+Tapping a card opens `CardPickerSheet`; the hold is recalculated when it closes. When a card
+was empty, the sheet reopens on the next empty card, so entering a hand by hand is three
+taps per card.
+
+The top of the screen shows the detected game, the pay table and its return. For a game
+other than Jacks or Better the screen **warns but still shows Jacks or Better advice**.
+Revisit that when a second game is implemented.
+
+Suit symbols in text on the dark background go through `String.withTextSuits()`
+(`ui/SuitText.kt`). Without it Android draws them as emoji, and the black club and spade
+emoji are invisible on the dark theme.
+
+### Camera screen
+
+While a photo is being read the camera is covered by the frozen frame and a spinner. If the
+read fails the frame stays, with the reason and three choices: try again (same photo, no
+retake), enter cards manually, or take another photo. There are no progress toasts.
 
 ## Setup: API key (required)
 
@@ -185,14 +213,16 @@ Correct strategy: **hold the pair of 4s** (positions 3 and 4).
 - `PayoutTableDetectionTest` — pay table label → preset matching.
 - `StrategyEngineTest` — strategy correctness, independent of recognition.
 - End-to-end: push `cards.jpg`, pick it from the gallery, confirm the hand and the hold advice.
-- Offline path: airplane mode → manual entry screen with five "?" cards, all fixable.
+- Failure path: photograph anything that is not a poker screen → retry screen → "Enter cards
+  manually" → five "?" cards, filled in one after another.
+- `GameVariantTest` — which detected game labels count as Jacks or Better.
 
 ## Package Structure
 
 ```
 com.example.videopokeradviser/
-├── ui/           Fragments (camera, results, correction) and ViewModels
-├── recognition/  Vision API call, card region detection
+├── ui/           Fragments (camera, results) and the card picker bottom sheet
+├── recognition/  Vision API call
 ├── strategy/     Hand evaluation, optimal play, payout tables
 ├── model/        Card, Rank, Suit
 └── utils/
@@ -200,10 +230,10 @@ com.example.videopokeradviser/
 
 ## Dependencies of note
 
-CameraX 1.3.1 · OkHttp 4.12.0 · kotlinx-serialization-json 1.6.2
+CameraX 1.4.2 · Material Components 1.12.0 · OkHttp 4.12.0 · kotlinx-serialization-json 1.6.2
 
 No ML Kit, no Tesseract, no OpenCV — all removed with the old recognition pipeline.
-The APK is 7.4 MB.
+The debug APK is about 12 MB (it is not minified; most of it is dex).
 
 ## Known issues / future work
 

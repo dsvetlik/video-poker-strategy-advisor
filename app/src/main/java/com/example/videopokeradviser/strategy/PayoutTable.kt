@@ -27,24 +27,13 @@ data class PayoutTable(
         }
     }
 
-    fun getExpectedReturn(): Double {
-        // Theoretical return for perfect play (approximate)
-        return when (name) {
-            "9/6 Full Pay" -> 0.9954
-            "8/5 Bonus Poker" -> 0.9924
-            "7/5 Jacks or Better" -> 0.9627
-            "6/5 Jacks or Better" -> 0.9499
-            else -> calculateExpectedReturn()
-        }
-    }
-
-    private fun calculateExpectedReturn(): Double {
-        // Simplified calculation - would need full combinatorial analysis for precision
-        // This gives a rough estimate based on payout ratios
-        val baseReturn = 0.95
-        val fullHouseBonus = (fullHouse - 7) * 0.011
-        val flushBonus = (flush - 5) * 0.007
-        return (baseReturn + fullHouseBonus + flushBonus).coerceIn(0.85, 1.0)
+    /**
+     * Return with perfect play, as a fraction of the amount bet, or null for a table it has
+     * not been computed for. There is deliberately no estimate for unknown tables.
+     */
+    fun getExpectedReturn(): Double? {
+        if (this !in getAllPresets()) return null
+        return OPTIMAL_RETURNS[fullHouse to flush]
     }
 
     companion object {
@@ -62,8 +51,9 @@ data class PayoutTable(
             jacksOrBetter = 1
         )
 
-        val BONUS_8_5 = PayoutTable(
-            name = "8/5 Bonus Poker",
+        // Real Bonus Poker pays more for some four of a kinds; this flat-25 table is plain 8/5.
+        val SHORT_8_5 = PayoutTable(
+            name = "8/5 Jacks or Better",
             royalFlush = 800,
             straightFlush = 50,
             fourOfAKind = 25,
@@ -101,8 +91,27 @@ data class PayoutTable(
             jacksOrBetter = 1
         )
 
+        val SHORT_9_5 = FULL_PAY_9_6.copy(name = "9/5 Jacks or Better", flush = 5)
+
+        val SHORT_8_6 = FULL_PAY_9_6.copy(name = "8/6 Jacks or Better", fullHouse = 8)
+
+        /**
+         * Optimal-play return keyed by full house / flush payout, for the presets above.
+         * Computed exactly by taking the best of the 32 holds, by expected value, for each of
+         * the 2,598,960 possible deals (tools/paytable_return.c). The figures agree with the
+         * published ones.
+         */
+        private val OPTIMAL_RETURNS = mapOf(
+            (9 to 6) to 0.995439,
+            (9 to 5) to 0.984498,
+            (8 to 6) to 0.983927,
+            (8 to 5) to 0.972984,
+            (7 to 5) to 0.961472,
+            (6 to 5) to 0.949961
+        )
+
         fun getAllPresets(): List<PayoutTable> {
-            return listOf(FULL_PAY_9_6, BONUS_8_5, SHORT_7_5, SHORT_6_5)
+            return listOf(FULL_PAY_9_6, SHORT_9_5, SHORT_8_6, SHORT_8_5, SHORT_7_5, SHORT_6_5)
         }
 
         fun findPreset(name: String): PayoutTable? {

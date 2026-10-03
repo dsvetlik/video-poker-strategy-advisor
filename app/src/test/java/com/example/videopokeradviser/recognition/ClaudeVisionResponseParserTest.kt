@@ -111,7 +111,7 @@ class ClaudeVisionResponseParserTest {
 
         assertTrue(result.isFailure)
         assertEquals(
-            "Expected 5 cards but got 4",
+            "Found 4 cards instead of 5 - fit the whole hand in the frame",
             result.exceptionOrNull()!!.message
         )
     }

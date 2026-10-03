@@ -1,21 +1,3 @@
 <resources>
     <string name="app_name">Video Poker Adviser</string>
-    
-    <!-- User Correction Interface -->
-    <string name="correction_title">Help Me Learn</string>
-    <string name="correction_recognition_result">I think this card is: %1$s</string>
-    <string name="correction_confidence">Confidence: %1$d%%</string>
-    <string name="correction_recognition_placeholder">I think this card is: ?</string>
-    <string name="correction_confidence_placeholder">Confidence: ?%%</string>
-    <string name="correction_correct_button">✓ That\'s Correct!</string>
-    <string name="correction_show_correction_button">✗ This is actually…</string>
-    <string name="correction_selection_title">What card is this really?</string>
-    <string name="correction_rank_label">Rank:</string>
-    <string name="correction_suit_label">Suit:</string>
-    <string name="correction_machine_label">Machine Type:</string>
-    <string name="correction_submit_button">Submit Correction</string>
-    <string name="correction_skip_button">Skip</string>
-    <string name="correction_cancel_button">Cancel</string>
-    <string name="correction_learning_feedback_placeholder">Learning feedback</string>
-    <string name="card_image_description">Card image for correction</string>
 </resources>

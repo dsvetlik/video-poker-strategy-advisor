@@ -51,6 +51,22 @@ Better variant, saying so plainly. Proper fix: implement the other strategy tabl
 
 Do this one before the casino.
 
+**Partly done (Oct 2026):** the detected game and pay table are now shown at the top of the
+results screen, with a warning when the game is not Jacks or Better. The advice is still
+shown underneath the warning rather than withheld, and no other strategy exists yet.
+
+Bonus Poker is the natural second game. The preset that used to be called "8/5 Bonus Poker"
+was plain 8/5 Jacks or Better (flat 25 for four of a kind) and has been renamed. Real Bonus
+Poker needs rank-dependent four-of-a-kind payouts in `PayoutTable` and `HandScorer`.
+
+### Pay table returns were wrong (fixed Oct 2026)
+
+`PayoutTable.getExpectedReturn()` had 99.24% for 8/5 and 96.27% for 7/5, plus an invented
+formula for unknown tables. The figures are now computed exactly (best of 32 holds over all
+2,598,960 deals): 9/6 99.5439%, 9/5 98.4498%, 8/6 98.3927%, 8/5 97.2984%, 7/5 96.1472%,
+6/5 94.9961%. Unknown tables return null. These figures were display-only; hold advice
+always came from the payouts themselves and was not affected.
+
 ### P0 — Spades and clubs get confused, with full confidence
 
 At photo resolution the two black suits differ mainly in the stem. On an otherwise good
@@ -138,7 +154,7 @@ It describes the Learning Template System as current. CLAUDE.md is up to date; R
 
 - **No offline path worth the name.** Recognition needs connectivity; casino signal is often
   poor. Manual entry exists as a fallback but requires five corrections by hand.
-- **No retry.** A failed call drops you into manual entry with no way to just try again.
+- ~~**No retry.**~~ Done Oct 2026: a failed read offers try again, manual entry, or a new photo.
 - **Kotlin 1.9 → 2.x** would unlock CameraX 1.6.x. Not needed; 1.4.2 fixed the alignment
   problem. This is the kind of upgrade to do when nothing depends on it.
 - **`.git` is 502 MB**, mostly the 15 MB `eng.traineddata` blob and template PNGs that live

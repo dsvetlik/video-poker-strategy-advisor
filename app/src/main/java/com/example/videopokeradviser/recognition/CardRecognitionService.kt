@@ -45,11 +45,19 @@ class CardRecognitionService(private val context: Context) {
     var lastDetectedPaytable: String? = null
         private set
 
+    /** Most recent game the model read off the screen, e.g. "Jacks or Better", if any. */
+    var lastDetectedGameVariant: String? = null
+        private set
+
     /**
      * Recognizes the dealt hand in [bitmap]. Blocks on a network call, so callers must
      * invoke this off the main thread; results arrive on the calling thread.
      */
     fun recognizeCardsFromImage(bitmap: Bitmap, callback: RecognitionCallback) {
+        // Cleared up front so a failed scan does not report the previous machine's details.
+        lastDetectedPaytable = null
+        lastDetectedGameVariant = null
+
         try {
             Log.d(TAG, "=== STARTING CARD RECOGNITION ===")
             Log.d(TAG, "Input image: ${bitmap.width}x${bitmap.height} pixels")
@@ -61,6 +69,7 @@ class CardRecognitionService(private val context: Context) {
             }
 
             lastDetectedPaytable = vision.paytable
+            lastDetectedGameVariant = vision.gameVariant
             Log.d(TAG, "Pay table: ${vision.paytable ?: "not detected"}, variant: ${vision.gameVariant ?: "unknown"}")
 
             val recognizedCards = vision.cards.mapIndexed { index, visionCard ->
@@ -92,28 +101,4 @@ class CardRecognitionService(private val context: Context) {
             callback.onFailure(e)
         }
     }
-
-    fun getRecognitionStats(recognizedCards: List<RecognizedCard>): RecognitionStats {
-        val totalCards = recognizedCards.size
-        val successfulCards = recognizedCards.count { it.card != null }
-        val averageConfidence = if (recognizedCards.isNotEmpty()) {
-            recognizedCards.map { it.confidence }.average().toFloat()
-        } else {
-            0.0f
-        }
-
-        return RecognitionStats(
-            totalCards = totalCards,
-            successfulCards = successfulCards,
-            successRate = if (totalCards > 0) successfulCards.toFloat() / totalCards else 0.0f,
-            averageConfidence = averageConfidence
-        )
-    }
-
-    data class RecognitionStats(
-        val totalCards: Int,
-        val successfulCards: Int,
-        val successRate: Float,
-        val averageConfidence: Float
-    )
 }

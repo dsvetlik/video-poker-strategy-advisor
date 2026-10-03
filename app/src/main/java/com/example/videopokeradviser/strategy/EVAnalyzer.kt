@@ -119,7 +119,9 @@ class EVAnalyzer(private val payoutTable: PayoutTable) {
         // Summary
         report.appendLine("SUMMARY:")
         report.appendLine("• Payout Table: ${payoutTable.name}")
-        report.appendLine("• Expected Return: ${payoutTable.getExpectedReturn().let { "${(it * 100).format(2)}%" }}")
+        payoutTable.getExpectedReturn()?.let {
+            report.appendLine("• Expected Return: ${(it * 100).format(2)}%")
+        }
         if (analysis.evDifference > 0) {
             report.appendLine("• Following optimal strategy improves your expected return by ${String.format("%.3f", analysis.evDifference)} coins per hand")
         } else {

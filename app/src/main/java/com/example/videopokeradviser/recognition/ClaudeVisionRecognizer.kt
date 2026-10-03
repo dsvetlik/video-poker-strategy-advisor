@@ -90,9 +90,13 @@ class ClaudeVisionRecognizer {
                 ?: return Result.failure(RecognitionException("Reply had no \"cards\" list"))
 
             if (cardsArray.size != EXPECTED_CARD_COUNT) {
-                return Result.failure(
-                    RecognitionException("Expected $EXPECTED_CARD_COUNT cards but got ${cardsArray.size}")
-                )
+                // Shown to the user on the retry screen, so it says what to do about it.
+                val problem = if (cardsArray.isEmpty()) {
+                    "No dealt hand found in the photo"
+                } else {
+                    "Found ${cardsArray.size} cards instead of $EXPECTED_CARD_COUNT - fit the whole hand in the frame"
+                }
+                return Result.failure(RecognitionException(problem))
             }
 
             val cards = cardsArray.mapIndexed { index, element ->
