@@ -12,7 +12,7 @@ the five dealt cards and applies Wizard of Odds optimal strategy.
 
 - **Strategy engine: complete.** Wizard of Odds optimal strategy (99.46% return) as lookup
   tables. 100% pass rate on the strategy test suite.
-- **Card recognition: rewritten (Oct 2025) to use the Claude vision API.** This replaced the
+- **Card recognition: rewritten (Oct 2026) to use the Claude vision API.** This replaced the
   template-matching + Tesseract OCR stack, which never exceeded ~30-40% accuracy.
 - **UI: complete.** Camera capture, gallery import, results with hold/discard indicators,
   per-card manual correction.
@@ -57,7 +57,7 @@ context (which cards are the dealt hand vs. the pay table), and it reads the pay
 The recognition layer only has to produce `List<Card>`; everything downstream is decoupled
 behind that.
 
-### Why OpenCV was removed (Oct 2025)
+### Why OpenCV was removed (Oct 2026)
 
 Earlier versions of this file claimed OpenCV card detection was "100% accurate". **That was
 wrong.** Measured against the 33 real captures in `latest_device_debug/` and
