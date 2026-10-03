@@ -301,7 +301,11 @@ class ResultsFragment : Fragment() {
             binding.alternativesCard.visibility = View.VISIBLE
             binding.alternativesContainer.removeAllViews()
             
-            val alternatives = recommendation.getEVComparison(5).drop(1).take(4)
+            // Exclude the recommended hold explicitly - dropping the first entry assumed it
+            // always ranked highest by computed EV, which is not guaranteed.
+            val alternatives = recommendation.getEVComparison(6)
+                .filter { it.holdCombination.holdPositions != recommendation.optimalHold.holdPositions }
+                .take(4)
             
             alternatives.forEach { detailedEV ->
                 val alternativeView = createAlternativeView(detailedEV, recommendation.originalCards)

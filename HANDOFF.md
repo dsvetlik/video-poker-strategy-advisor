@@ -67,16 +67,22 @@ There are 286 real card crops in `latest_device_debug*/` (gitignored, local only
 full-frame captures on the phone under `/sdcard/Android/media/com.example.videopokeradviser/`.
 That is enough to measure a change rather than guess at it.
 
-### P1 — The displayed expected value is a sentinel, not an EV
+### ~~P1 — The displayed expected value is a sentinel~~ (fixed Oct 2026)
 
-`RecommendationEngine.kt:23` assigns `1000.0` to the optimal hold to force it to sort first,
-and that number is displayed verbatim as "Expected value: 1000.00 coins". Reproduced on
-`5♦ 5♣ 5♥ J♥ 3♠`: the UI claims 1000.00 while the alternatives list correctly shows 4.45 for
-the same hold.
+`RecommendationEngine` used to assign `1000.0` to the optimal hold purely so it would sort
+first, and that number was displayed verbatim as "Expected value: 1000.00 coins" while the
+alternatives list showed correct figures for the very same hold. Two EV systems disagreeing:
+the headline came from hand-wavy ranking scores (1000 / 5.0 / 1.0), the alternatives from
+the real `ExpectedValueCalculator`.
 
-The hold advice is correct — only the number is wrong. But it is the kind of thing that makes
-a user distrust advice that is actually sound. Sort on a separate key and display the real EV
-from `ExpectedValueCalculator`.
+Now every combination carries a real computed EV, and the hold the table picked is placed at
+the head of the list explicitly rather than being sorted there — so the recommendation cannot
+silently change if a computed EV ranks something else higher. On `5♦ 5♣ 5♥ J♥ 3♠` the UI now
+reads "Expected value: 4.45 coins". Costs 0.15 ms per recommendation.
+
+Covered by `ExpectedValueDisplayTest`. A related bug went with it: the alternatives list did
+`drop(1)` on an EV-sorted list, assuming the recommended hold always ranked highest by
+computed EV; it now filters that hold out by position.
 
 ### P1 — README.md still documents the deleted architecture
 
