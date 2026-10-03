@@ -1,310 +1,147 @@
 # Video Poker Strategy Advisor
 
-An Android application that uses a self-improving learning template system to analyze video poker hands from photos and provides optimal play recommendations based on proven mathematical strategies.
+An Android app that reads a video poker hand from a photo and tells you which cards to hold.
+Photograph the machine's screen; the app identifies the five dealt cards, the game and the
+pay table, and recommends the hold with the highest expected value.
 
-## Features
+## What it does
 
-- **Learning Template Recognition**: Self-improving template matching system that learns from user corrections
-- **Machine-Specific Learning**: Builds custom template libraries for different video poker machines
-- **Optimal Strategy Engine**: Implements Wizard of Odds proven strategy (99.46% return rate)
-- **Real-time Analysis**: Camera integration with instant card detection and strategy recommendations
-- **Gallery Support**: Analyze existing video poker photos from device gallery
-- **Individual Card Correction**: Fix recognition errors per card with confidence indicators
-- **Professional UI**: Clean, intuitive interface with visual confidence display
-- **Debug Tools**: Comprehensive debugging interface with ADB command support
+1. **Capture.** Take a photo of the screen, or pick one from the gallery.
+2. **Read.** The whole photo goes to the Claude vision API, which returns the five cards,
+   the game and the pay table.
+3. **Advise.** The app computes the exact expected value of all 32 possible holds and shows
+   the best one on the cards themselves: held cards are marked HOLD, discards are dimmed.
 
-## How It Works
+The results screen also shows the detected game and pay table with its return under perfect
+play, the expected value of the recommended hold, where that value comes from, and the next
+three best holds with how much each gives up.
 
-1. **Capture**: Take a photo of your video poker screen or select from gallery
-2. **Recognize**: Template matching system identifies cards with confidence scoring
-3. **Learn**: When confidence is low, user corrections teach the system new templates
-4. **Improve**: Recognition accuracy increases from 60-70% to 90%+ for learned machines
-5. **Analyze**: Strategy engine calculates optimal hold/discard decisions
-6. **Recommend**: Clear visual indicators show which cards to hold for maximum expected value
+If a card was read wrong, tap it and pick the right rank and suit; the advice updates
+immediately. Cards the model was unsure about are flagged. If the photo cannot be read at
+all, you can retry, take another photo, or enter the hand by hand.
 
-## Technical Architecture
+## Supported games
 
-### Learning Template Recognition System
-- **OpenCV Card Detection**: Contour-based card region isolation (100% accuracy)
-- **Full Card Template Matching**: Primary recognition using learned card templates
-- **Bootstrap Templates**: Initial recognition capability with fallback rank+suit matching
-- **Template Learning**: User corrections create machine-specific template libraries
-- **Confidence Scoring**: Intelligent thresholds trigger user corrections when needed
-- **Fallback Pipeline**: Tesseract OCR when template matching confidence is low
+**Jacks or Better only.** The app detects the game on screen and warns when it is something
+else, but the advice it shows is still Jacks or Better strategy and will be wrong in places
+for other games.
 
-### Strategy Engine
-- **Optimal Strategy Tables**: Based on Wizard of Odds mathematical analysis
-- **Expected Value Calculator**: Probability-based EV analysis for all hold combinations
-- **Jacks or Better Support**: Complete implementation of the most popular video poker variant
+Pay tables are read off the machine and the strategy follows them:
 
-### Android Architecture
-- **MVVM Pattern**: Clean separation of concerns with Repository pattern
-- **CameraX Integration**: Modern camera API for reliable image capture
-- **Material Design**: Professional UI following Android design guidelines
+| Pay table (full house / flush) | Return with perfect play |
+|---|---|
+| 9/6 | 99.54% |
+| 9/5 | 98.45% |
+| 8/6 | 98.39% |
+| 8/5 | 97.30% |
+| 7/5 | 96.15% |
+| 6/5 | 95.00% |
+
+A pay table that cannot be read, or is not in this list, falls back to 9/6 and the screen
+says so. The returns are computed exactly by `tools/paytable_return.c`.
 
 ## Requirements
 
-- Android 7.0 (API level 24) or higher
-- Camera permission for live capture
-- Storage permission for gallery access
-- Minimum 100MB available storage for OCR data
+- Android 5.0 (API 21) or later, with a camera
+- An internet connection for card recognition
+- An Anthropic API key
+- Java 17 and the Android SDK to build
 
-## Installation
+## Setup
 
-### For Developers
+Clone the repository and put your API key in `local.properties` in the project root. The
+file is gitignored.
 
-1. **Clone the repository**:
-   ```bash
-   git clone <repository-url>
-   cd video_poker_strategy
-   ```
-
-2. **Set up Java environment**:
-   ```bash
-   export JAVA_HOME=/opt/homebrew/opt/openjdk@17
-   ```
-
-3. **Build the project**:
-   ```bash
-   ./gradlew build
-   ```
-
-4. **Install on device**:
-   ```bash
-   ./gradlew installDebug
-   ```
-
-### Build Commands
-
-All build commands require Java 17. Use these commands with the JAVA_HOME export:
-
-```bash
-# Build project
-export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew build
-
-# Run tests
-export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew test
-
-# Install debug APK
-export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew installDebug
-
-# Clean build
-export JAVA_HOME=/opt/homebrew/opt/openjdk@17 && ./gradlew clean
+```properties
+ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-## Usage
-
-### Basic Operation
-
-1. **Launch the app** and grant camera permissions
-2. **Position your device** over a video poker screen
-3. **Tap the capture button** or use gallery to select existing photo
-4. **Review results** showing recognized cards and optimal strategy
-5. **Follow recommendations** for maximum expected value
-
-### Learning System Usage
-
-**For First-Time Use:**
-1. The app starts with bootstrap templates (60-70% accuracy)
-2. When recognition confidence is low, tap "Fix" buttons on individual cards
-3. Correct any wrong cards to teach the system your specific machine
-4. Select your machine type (IGT, Aristocrat, WMS, etc.) when correcting
-5. After 10-15 corrections, accuracy improves to 90%+ for your machine
-
-**Visual Confidence Indicators:**
-- ✅ Green (80%+): High confidence, no action needed
-- ⚠️ Orange (60-80%): Medium confidence, can correct if wrong
-- 🔧 Red Fix Button (<60%): Low confidence, correction recommended
-
-### Tips for Best Results
-
-- Ensure good lighting on the video poker screen
-- Keep the camera steady and parallel to the screen
-- Make sure all 5 cards are clearly visible in the frame
-- Clean video poker screens work better than dirty/scratched ones
-- Correct wrong cards to improve accuracy for your specific machine
-
-## Testing & Debugging
-
-### ADB Commands
-
-The project includes comprehensive ADB commands for testing:
+Then build and install:
 
 ```bash
-# Check device connection
-~/Library/Android/sdk/platform-tools/adb devices
-
-# View application logs
-~/Library/Android/sdk/platform-tools/adb logcat -d | grep "LearningTemplateRec\|CardRecognitionService"
-
-# Push test images to device
-~/Library/Android/sdk/platform-tools/adb push cards.jpg /sdcard/Pictures/
-
-# Pull debug images for analysis
-~/Library/Android/sdk/platform-tools/adb pull /sdcard/Pictures/VideoPokerDebug/ ./debug_images/
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### Template Management Commands
+Without a key the app still runs, but recognition fails with "API key not configured" and
+you have to enter hands manually.
 
-Debug commands for managing learned templates:
+**Do not distribute builds.** The key is compiled into the APK and can be recovered from it.
+This is a personal-use app.
 
-```bash
-# Clear all learned templates (useful for debugging overgeneralization)
-~/Library/Android/sdk/platform-tools/adb shell am start -n com.example.videopokeradviser/.debug.DebugActivity -e action clear_templates
+### Cost and privacy
 
-# Clear templates for specific machine type (e.g., "unknown")
-~/Library/Android/sdk/platform-tools/adb shell am start -n com.example.videopokeradviser/.debug.DebugActivity -e action clear_machine_templates -e machine_type unknown
+Each scan is one API call to `claude-haiku-4-5`, roughly $0.002 to $0.003. The photo you take
+is sent to the Anthropic API; nothing else leaves the device, and the app stores no history.
 
-# Alternative UI method: Long-press Cancel button in any card correction screen
-```
+## Using it
 
-### Debug Features
+- Fit the whole machine screen in the frame, including the pay table.
+- Landscape gives each card about twice the pixels, but portrait works too.
+- **Glance at the cards before trusting the advice.** The known weak spot is spades versus
+  clubs, which the model occasionally confuses without flagging it. Ranks have been reliable.
+- Casino signal can be poor. If a read fails, manual entry takes three taps per card.
 
-- Automatic debug image saving to device storage
-- Comprehensive logging for recognition pipeline  
-- Confidence scoring for recognition quality assessment
-- Template learning progress tracking
-- ADB command interface for template management
-- Visual preprocessing steps saved for analysis
+## How the advice is computed
 
-## Project Structure
+For each of the 32 ways to hold or discard five cards, the app enumerates every possible
+draw from the 47 unseen cards, scores each outcome against the machine's pay table, and
+averages. The hold with the highest expected value is the recommendation. Nothing is looked
+up from a strategy chart, so the advice adapts to the pay table: on a 6/5 machine, for
+example, some four-card flush draws give way to three to a royal.
+
+This takes about 63 ms per hand on a phone.
+
+## Project structure
 
 ```
 app/src/main/java/com/example/videopokeradviser/
-├── ui/              # ViewModels, Fragments, Activities
-│   ├── correction/  # UserCorrectionFragment for template learning
-│   └── results/     # ResultsFragment with confidence display
-├── camera/          # CameraX integration
-├── recognition/     # Learning template system and fallback OCR
-│   ├── CardRecognitionService.kt
-│   ├── LearningTemplateRecognizer.kt
-│   ├── TesseractRecognizer.kt
-│   └── SuitDetector.kt
-├── strategy/        # Optimal play logic and EV calculations
-│   ├── OptimalStrategyTable.kt
-│   ├── RecommendationEngine.kt
-│   └── ExpectedValueCalculator.kt
-├── debug/           # Debug tools and ADB command interface
-│   └── DebugActivity.kt
-├── model/           # Data classes (Card, Hand, etc.)
-└── utils/           # Helper functions
+├── ui/           Camera and results screens, card picker bottom sheet
+├── recognition/  Claude vision API call and response parsing
+├── strategy/     Hand evaluation, exact expected value, pay tables
+├── model/        Card, Rank, Suit
+└── utils/        EXIF-aware photo decoding
+tools/
+└── paytable_return.c   Exact optimal-play return for a pay table
 ```
 
-## Recognition Technology
-
-### Current Status
-- ✅ **Card Detection**: 100% accuracy with OpenCV contour detection
-- ✅ **Learning System**: Complete template learning with user corrections
-- ✅ **Bootstrap Templates**: Foundation recognition for cold start (60-70% accuracy)
-- ⚠️ **Template Matching**: Investigating OpenCV algorithm limitations for production accuracy
-- ✅ **Strategy Engine**: 100% optimal recommendations using proven Wizard of Odds strategy
-
-### Recognition Architecture
-
-1. **LearningTemplateRecognizer**: Primary recognition using OpenCV template matching
-2. **Bootstrap Templates**: Initial template library for cold start recognition
-3. **Template Learning**: User corrections build machine-specific template libraries  
-4. **TesseractRecognizer**: Fallback OCR with character whitelisting
-5. **SuitDetector**: Color analysis for red/black suit classification
-
-## Strategy Implementation
-
-Based on **Wizard of Odds optimal strategy** for Jacks or Better:
-
-- Royal Flush: 99.46% return rate when played optimally
-- Lookup table approach for reliable decisions
-- 100% test coverage on strategy validation suite
-- Expected value calculations for user education
-
-### Supported Variants
-- Jacks or Better (9/6, 8/5, 7/5, 6/5 pay tables)
-- Extensible architecture for additional variants
+Built with Kotlin, XML Views with Material 3, CameraX, OkHttp and kotlinx-serialization.
 
 ## Development
 
-### Key Dependencies
-
-```kotlin
-// Enhanced ML Kit Text Recognition
-implementation 'com.google.mlkit:text-recognition:16.0.1'
-implementation 'com.google.mlkit:text-recognition-chinese:16.0.0'
-implementation 'com.google.mlkit:text-recognition-korean:16.0.0'
-
-// Tesseract OCR
-implementation 'cz.adaptech.tesseract4android:tesseract4android:4.6.0'
-
-// OpenCV for card detection
-implementation 'org.opencv:opencv-android:4.8.0'
-
-// CameraX
-implementation 'androidx.camera:camera-camera2:1.3.1'
-implementation 'androidx.camera:camera-lifecycle:1.3.1'
-implementation 'androidx.camera:camera-view:1.3.1'
+```bash
+./gradlew test           # unit tests (no network, no API key needed)
+./gradlew assembleDebug  # debug APK
 ```
 
-### Implementation Milestones
+The unit tests cover response parsing, pay table and game detection, and strategy
+correctness. Nothing in the test suite calls the live API. For an end-to-end check,
+`cards.jpg` in the repo root is a 9/6 Jacks or Better screen showing 2♦ 8♠ 4♣ 4♦ 3♣; the
+correct play is to hold the pair of fours.
 
-- ✅ **Milestone 1-2**: Project foundation and camera integration
-- ✅ **Milestone 3**: Learning Template Recognition System (Phases 1-3)
-- ✅ **Milestone 4-5**: Strategy engine and user interface with confidence display
-- ✅ **Milestone 6**: Optimal strategy table implementation (100% test coverage)
-- ✅ **Architecture Cleanup**: Simplified recognition pipeline with debug tools
+`CLAUDE.md` has the architecture notes and the reasoning behind them. `HANDOFF.md` lists
+what is still open.
 
-## Testing
+## History
 
-The project includes comprehensive test coverage:
+Earlier versions recognised cards with OpenCV region detection, template matching and
+Tesseract OCR, and never got past 30 to 40% accuracy. That stack was replaced by the vision
+API in October 2026, and the strategy lookup table was replaced by exact expected value.
+The old code is in the git history.
 
-- Unit tests for strategy engine (100% pass rate)
-- Template learning accuracy testing with real video poker images
-- Integration tests for camera and recognition pipeline  
-- User correction workflow testing
-- Template management and debugging tools testing
+## Known limitations
 
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch  
-3. Follow existing code style and architecture patterns
-4. Add tests for new functionality
-5. Test template learning workflow for recognition changes
-6. Submit a pull request
-
-## Current Challenges & Investigation
-
-The Learning Template System is functionally complete with all phases implemented, but faces a core technical challenge:
-
-**Template Matching Algorithm Limitations:**
-- OpenCV normalized cross-correlation produces false high-confidence matches
-- Different cards can match the same template with 80%+ confidence  
-- Template resizing and normalization experiments made the problem worse
-- Root cause appears to be pixel-based correlation finding pattern similarities in card backgrounds/borders rather than semantic content
-
-**Investigation Status:**
-- Card detection works perfectly (100% accuracy)
-- Template learning and storage functions correctly
-- User interface provides excellent correction workflow
-- Strategy engine provides optimal recommendations
-- **Core Issue**: Need alternative recognition algorithm suited for distinguishing video poker cards
-
-## Future Enhancements
-
-- Additional video poker variants (Deuces Wild, Bonus Poker)
-- Cloud-based strategy updates
-- Multi-language support
-- Advanced statistics tracking
-- Tournament mode features
+- Only Jacks or Better is supported.
+- Recognition needs connectivity.
+- Spades and clubs are occasionally confused at full confidence.
+- The API key is embedded in the build.
 
 ## License
 
-[License information to be added]
+No license has been chosen yet.
 
 ## Acknowledgments
 
-- Strategy tables based on Wizard of Odds mathematical analysis
-- OCR technology powered by Google ML Kit and Tesseract
-- OpenCV computer vision library for card detection
-- Android CameraX for modern camera integration
-
----
-
-For technical documentation and implementation details, see `CLAUDE.md` and `VIDEO_POKER_IMPLEMENTATION_PLAN.md`.
+- Wizard of Odds, whose published strategy and return figures the engine was checked against
+- Anthropic's Claude for card recognition
+- Android CameraX

@@ -146,9 +146,7 @@ Pay table sensitivity is now real. Over 400 random hands, 9/6 and 6/5 advise dif
 3 — all marginal flush decisions, e.g. `K♠ A♠ 10♠ Q♥ 7♠` holds the four-flush on 9/6 but
 switches to three-to-a-royal on 6/5, since a 6/5 flush does not pay enough to chase.
 
-### P1 — README.md still documents the deleted architecture
-
-It describes the Learning Template System as current. CLAUDE.md is up to date; README is not.
+### ~~P1 — README.md still documents the deleted architecture~~ (rewritten Oct 2026)
 
 ### P2 — Smaller items
 
