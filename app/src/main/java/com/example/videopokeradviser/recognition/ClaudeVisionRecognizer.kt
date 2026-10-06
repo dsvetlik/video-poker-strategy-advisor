@@ -7,6 +7,8 @@ import com.example.videopokeradviser.BuildConfig
 import com.example.videopokeradviser.model.Card
 import com.example.videopokeradviser.model.Rank
 import com.example.videopokeradviser.model.Suit
+import com.example.videopokeradviser.strategy.PayRow
+import com.example.videopokeradviser.strategy.PayTableReader
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -43,8 +45,14 @@ class ClaudeVisionRecognizer {
     companion object {
         private const val TAG = "ClaudeVisionRecognizer"
 
-        /** Swap this for a more capable model if recognition accuracy ever disappoints. */
-        private const val MODEL = "claude-haiku-4-5"
+        /**
+         * Chosen by measurement (tools/recognition_eval.py, 23 captures x 3 runs). Haiku read
+         * a spade as a club on 13 of 345 cards, always at certain=true, and got the pay table
+         * of a bonus game wrong in 22 of 36 runs, misreading the small numbers. Sonnet made
+         * no card errors and 3 pay table errors, for about five times the cost per scan.
+         * Rewording the prompt did not close the gap. Measure before changing this.
+         */
+        private const val MODEL = "claude-sonnet-5-5"
 
         private const val API_URL = "https://api.anthropic.com/v1/messages"
         private const val ANTHROPIC_VERSION = "2023-06-01"
@@ -61,14 +69,25 @@ class ClaudeVisionRecognizer {
         private val SUIT_NAMES = listOf("hearts", "diamonds", "clubs", "spades")
 
         private const val SYSTEM_PROMPT =
-            "You read casino video poker screens. Identify the five dealt cards, left to right."
+            "You read casino video poker screens: the five dealt cards and the pay table."
 
+        // Keep in step with the "app" variant in tools/recognition_eval.py, which is how a
+        // change to this prompt gets measured.
         private const val USER_PROMPT =
             "Identify the 5 cards in the dealt hand, in left-to-right order. " +
                 "Ignore any cards shown in advertisements, the pay table, or on neighbouring machines. " +
-                "Also report the pay table if it is legible (for example \"9/6 Jacks or Better\" - the " +
-                "full house and flush payouts per coin) and the game variant. " +
-                "Set certain=false for any card you are not fully sure of."
+                "Set certain=false for any card you are not fully sure of." +
+                "\n\nThen read the pay table, top to bottom. For every row give the hand and the number " +
+                "printed in the first payout column (the lowest bet), exactly as printed. Do not skip " +
+                "rows. Four of a kind is often split into several rows by rank and by kicker - use the " +
+                "matching hand for each, and four_of_a_kind only for a single row covering every rank. " +
+                "The kicker_bonus hands are only for a row that itself names the fifth card, such as " +
+                "\"aces with 2, 3, 4\"; a plain \"4 aces\" or \"4 2s, 3s, 4s\" row is four_aces or " +
+                "four_2s_3s_4s. " +
+                "Use other for any row that is not in the list, such as four of a kind in jacks, queens " +
+                "and kings, or a hand involving wild cards. Return an empty list if no pay table is " +
+                "legible. game_name is the name of the game as the machine labels it, if it does; the " +
+                "last row of the pay table is a hand, not the game's name."
 
         private val JSON = Json { ignoreUnknownKeys = true }
 
@@ -125,10 +144,25 @@ class ClaudeVisionRecognizer {
             return Result.success(
                 VisionResult(
                     cards = cards,
-                    paytable = root["paytable"]?.jsonPrimitive?.contentOrNullSafe(),
-                    gameVariant = root["game_variant"]?.jsonPrimitive?.contentOrNullSafe()
+                    gameName = (root["game_name"] as? kotlinx.serialization.json.JsonPrimitive)
+                        ?.contentOrNullSafe(),
+                    payTable = parsePayTable(root["pay_table"])
                 )
             )
+        }
+
+        /**
+         * A row that cannot be read is dropped rather than failing the scan: the cards are
+         * still good, and [PayTableReader] treats a table with a row missing as incomplete.
+         */
+        private fun parsePayTable(element: kotlinx.serialization.json.JsonElement?): List<PayRow> {
+            val rows = element as? JsonArray ?: return emptyList()
+            return rows.mapNotNull { row ->
+                val obj = row as? JsonObject ?: return@mapNotNull null
+                val hand = (obj["hand"] as? kotlinx.serialization.json.JsonPrimitive)?.contentOrNullSafe()
+                val pays = (obj["pays"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toDoubleOrNull()
+                if (hand == null || pays == null) null else PayRow(hand, pays)
+            }
         }
 
         /** Tolerates a model that wraps its JSON in a markdown fence despite the schema. */
@@ -153,8 +187,9 @@ class ClaudeVisionRecognizer {
 
     data class VisionResult(
         val cards: List<VisionCard>,
-        val paytable: String?,
-        val gameVariant: String?
+        /** The game as the machine labels it, for display; the pay table decides the game. */
+        val gameName: String?,
+        val payTable: List<PayRow>
     )
 
     class RecognitionException(message: String, cause: Throwable? = null) :
@@ -344,11 +379,27 @@ class ClaudeVisionRecognizer {
                     put("additionalProperties", false)
                 }
             }
-            putJsonObject("paytable") { nullableString() }
-            putJsonObject("game_variant") { nullableString() }
+            putJsonObject("game_name") { nullableString() }
+            putJsonObject("pay_table") {
+                put("type", "array")
+                putJsonObject("items") {
+                    put("type", "object")
+                    putJsonObject("properties") {
+                        putJsonObject("hand") {
+                            put("type", "string")
+                            put("enum", buildJsonArray { PayTableReader.HANDS.forEach { add(it) } })
+                        }
+                        putJsonObject("pays") { put("type", "number") }
+                    }
+                    putJsonArray("required") {
+                        add("hand"); add("pays")
+                    }
+                    put("additionalProperties", false)
+                }
+            }
         }
         putJsonArray("required") {
-            add("cards"); add("paytable"); add("game_variant")
+            add("cards"); add("game_name"); add("pay_table")
         }
         put("additionalProperties", false)
     }

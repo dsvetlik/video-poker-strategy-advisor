@@ -39,8 +39,9 @@ play, by full house / flush payout:
 | Double Double Bonus | 10/6 100.07% · 9/6 98.98% · 9/5 97.87% · 8/5 96.79% · 7/5 95.71% · 6/5 94.66% |
 | Triple Double Bonus | 9/7 99.58% · 9/6 98.15% · 9/5 97.02% · 8/5 95.97% |
 
-A pay table that cannot be read, or is not in this list, falls back to the game's usual
-table and the screen says so. The returns are computed exactly by
+The game is identified from the pay table itself, not from its name on screen. A pay table
+that is not in this list is played as read, without a return figure. One that cannot be
+read falls back to the game's usual table and the screen says so. The returns are computed exactly by
 `tools/paytable_return.c`.
 
 ## Requirements
@@ -74,7 +75,7 @@ This is a personal-use app.
 
 ### Cost and privacy
 
-Each scan is one API call to `claude-haiku-4-5`, roughly $0.002 to $0.003. The photo you take
+Each scan is one API call to `claude-sonnet-5-5`, an estimated 1 to 2 cents. The photo you take
 is sent to the Anthropic API; nothing else leaves the device, and the app stores no history.
 
 ## Using it

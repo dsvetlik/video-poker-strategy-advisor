@@ -26,3 +26,6 @@ Thumbs.db
 latest_device_debug/
 latest_device_debug_overcorrected/
 latest_debug_cards/
+
+# Full-frame captures for tools/recognition_eval.py (copied off the phone)
+eval_captures/

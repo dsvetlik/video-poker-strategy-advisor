@@ -51,13 +51,14 @@ context (which cards are the dealt hand vs. the pay table), and it reads the pay
 
 | Class | Role |
 |---|---|
-| `recognition/ClaudeVisionRecognizer` | The API call. Downscale → base64 → Messages API with a JSON schema → parse to `Card`s. `parseResponse()` is pure and unit tested. |
-| `recognition/CardRecognitionService` | Thin orchestrator. Maps model certainty to confidence, exposes the detected pay table. |
+| `recognition/ClaudeVisionRecognizer` | The API call. Downscale → base64 → Messages API with a JSON schema → parse to `Card`s plus the pay table rows. `parseResponse()` is pure and unit tested. |
+| `recognition/CardRecognitionService` | Thin orchestrator. Maps model certainty to confidence, exposes the pay table rows and game name. |
 | `strategy/StrategyEngine` | `getOptimalStrategy(cards)`. |
 | `strategy/ExpectedValueCalculator` | Exact EV by enumerating every draw. Decides the hold and supplies the displayed figures. |
 | `strategy/HandScorer` | Allocation-free scorer used only by the EV enumeration loop. |
-| `strategy/PayoutTable` | Presets per game + `fromDetectedLabel(label, game)` for pay tables read off screen. Four of a kind has five payouts (5s-kings, 2s-4s, aces, and the last two with a kicker). `getExpectedReturn()` holds exactly computed optimal-play returns; null for any other table. |
-| `strategy/GameVariant` | `Game` enum and `GameVariant.fromLabel()`: which supported game a detected label is, or null. |
+| `strategy/PayoutTable` | Presets per game. Four of a kind has five payouts (5s-kings, 2s-4s, aces, and the last two with a kicker). `getExpectedReturn()` holds exactly computed optimal-play returns; null for any other table. |
+| `strategy/PayTableReader` | Builds the `PayoutTable` from the rows read off the machine: a preset when the payouts match one, otherwise the table as read. Reports unsupported (a row with no category), incomplete, or missing. |
+| `strategy/GameVariant` | `Game` enum and `GameVariant.fromLabel()`: which supported game a name is. Only a fallback for when the pay table could not be read. |
 | `ui/correction/CardPickerSheet` | Rank grid + suit row for setting a card. |
 
 The recognition layer only has to produce `List<Card>`; everything downstream is decoupled
@@ -108,11 +109,29 @@ Two fixes, both needed:
 Landscape is still preferable - the screen fills more of the frame, so each card gets about
 twice the pixels - but orientation no longer decides correctness.
 
-### Known accuracy limit: black suits
+### Recognition accuracy is measured, not eyeballed
 
-Spades and clubs are the hard pair; at photo resolution they differ mainly in the stem. One
-run in three misread `3-S` as `3-C` on an otherwise good landscape photo, at `certain: true`.
-Ranks have been reliable throughout. Worth a glance before confirming a hand.
+`tools/recognition_eval.py` sends every capture in `eval_captures/` (gitignored, local) to
+the API several times and scores the replies against `tools/eval_labels.json`. Its `app`
+variant must stay identical to the prompt, schema and model in `ClaudeVisionRecognizer`.
+Measured Oct 2026 on 23 captures (11 distinct hands, six machines, mostly laptop screens):
+
+| | Hands wrong | Machine wrong, bonus games |
+|---|---|---|
+| Haiku, old prompt (game name + "9/6" label), 5 runs | 17/115 | 52/60 |
+| Haiku, pay table read row by row, 3 runs | 10/69 | 22/36 |
+| **Sonnet, pay table read row by row** (shipped), 3 runs | 0/69 | 3/36 |
+
+Every card error was a spade read as a club at `certain: true`; no rank was ever wrong.
+Prompt wording did not fix that on Haiku (describing the two shapes: no change; asking for
+the symbol's shape before the suit: worse), so the model was changed instead. Haiku also
+misreads small pay table numbers (160 as 150, a flush of 7 as 5). Plain Jacks or Better was
+right in every run with either model.
+
+Sonnet's three misses were one row dropped from a Double Double Bonus table, which
+`PayTableReader` now reports as incomplete rather than guessing. The set is small and has
+few real casino screens - add captures and labels as they come in, and rerun before
+changing the prompt or `MODEL`.
 
 ### Confidence model
 
@@ -132,11 +151,19 @@ Tapping a card opens `CardPickerSheet`; the hold is recalculated when it closes.
 was empty, the sheet reopens on the next empty card, so entering a hand by hand is three
 taps per card.
 
-The top of the screen shows the detected game, the pay table and its return. For a game
-that is not supported the screen says so and **shows no hold advice**. "Change game" opens
-a list of every preset; a choice made there overrides what was detected, and is also how
-the game is set after manual entry (no game detected means Jacks or Better is assumed, with
-a warning).
+The top of the screen shows the game, the pay table and its return. **The pay table read
+off the machine decides the game**, not the name on screen: the model once took "Jacks or
+Better" from the last row of a Double Bonus table, and machines abbreviate ("10/7 DBL
+BONUS"). In order:
+
+1. A table the user picked with "Change game" always wins.
+2. A table read in full is played as read - a preset if the payouts match one, otherwise
+   "not a standard table" with exact advice and no return figure.
+3. A table with a row the engine has no category for (four jacks-kings, wild card hands)
+   means the game is unsupported: the screen says so and **shows no hold advice**.
+4. A table that was incomplete or not read falls back to the game's name and that game's
+   usual table, labelled as assumed. No name either means Jacks or Better with a warning,
+   which is also the manual-entry case.
 
 ### Supported games
 
@@ -150,9 +177,8 @@ scorer, and Joker Poker a 53-card deck. `GameVariant.fromLabel()` also rejects l
 with their own pay tables (Super Double Bonus, Double Bonus Plus, Aces and Faces, Ultimate
 X) rather than matching them to the nearest supported game.
 
-A pay table is still identified only by full house / flush within the detected game. The
-vision prompt was not changed for this, so how reliably the model names the bonus games is
-unmeasured.
+Payouts shown as money are converted to coins by dividing by the jacks-or-better row. The
+royal flush is always taken as 800 a coin (max bet), whichever column was read.
 
 Suit symbols in text on the dark background go through `String.withTextSuits()`
 (`ui/SuitText.kt`). Without it Android draws them as emoji, and the black club and spade
@@ -176,8 +202,9 @@ It reaches the app as `BuildConfig.ANTHROPIC_API_KEY`. **The key is recoverable 
 APK** — fine for personal use, but do not distribute builds. Without it the app fails fast
 with "API key not configured" and falls back to manual card entry.
 
-Model is `claude-haiku-4-5` (`MODEL` in `ClaudeVisionRecognizer`) — roughly $0.002/scan.
-Swap that one constant for a more capable model if accuracy ever disappoints.
+Model is `claude-sonnet-5-5` (`MODEL` in `ClaudeVisionRecognizer`), about 3,500 input and
+300 output tokens per scan - roughly five times what Haiku cost. It was chosen by
+measurement; see "Recognition accuracy is measured" above before changing it.
 
 ## Development Commands
 
@@ -230,7 +257,8 @@ Correct strategy: **hold the pair of 4s** (positions 3 and 4).
 
 - `ClaudeVisionResponseParserTest` — JSON → `Card` mapping, uncertainty, malformed replies.
   Pure JVM, no network.
-- `PayoutTableDetectionTest` — pay table label → preset matching.
+- `PayTableReaderTest` — pay table rows → game and table, including money payouts, unlisted
+  tables, unsupported games and incomplete reads.
 - `StrategyEngineTest` — strategy correctness, independent of recognition.
 - End-to-end: push `cards.jpg`, pick it from the gallery, confirm the hand and the hold advice.
 - Failure path: photograph anything that is not a poker screen → retry screen → "Enter cards

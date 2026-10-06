@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
 import com.example.videopokeradviser.model.Card
+import com.example.videopokeradviser.strategy.PayRow
 
 /**
  * Reads the dealt hand out of a photo via [ClaudeVisionRecognizer].
@@ -41,12 +42,12 @@ class CardRecognitionService(private val context: Context) {
         val confidence: Float
     )
 
-    /** Most recent pay table the model read off the screen, if any. */
-    var lastDetectedPaytable: String? = null
+    /** Rows of the most recent pay table the model read off the screen; empty if none. */
+    var lastDetectedPayTable: List<PayRow> = emptyList()
         private set
 
-    /** Most recent game the model read off the screen, e.g. "Jacks or Better", if any. */
-    var lastDetectedGameVariant: String? = null
+    /** The game as the most recent machine labelled it, e.g. "Double Bonus Poker", if it did. */
+    var lastDetectedGameName: String? = null
         private set
 
     /**
@@ -55,8 +56,8 @@ class CardRecognitionService(private val context: Context) {
      */
     fun recognizeCardsFromImage(bitmap: Bitmap, callback: RecognitionCallback) {
         // Cleared up front so a failed scan does not report the previous machine's details.
-        lastDetectedPaytable = null
-        lastDetectedGameVariant = null
+        lastDetectedPayTable = emptyList()
+        lastDetectedGameName = null
 
         try {
             Log.d(TAG, "=== STARTING CARD RECOGNITION ===")
@@ -68,9 +69,10 @@ class CardRecognitionService(private val context: Context) {
                 return
             }
 
-            lastDetectedPaytable = vision.paytable
-            lastDetectedGameVariant = vision.gameVariant
-            Log.d(TAG, "Pay table: ${vision.paytable ?: "not detected"}, variant: ${vision.gameVariant ?: "unknown"}")
+            lastDetectedPayTable = vision.payTable
+            lastDetectedGameName = vision.gameName
+            Log.d(TAG, "Game: ${vision.gameName ?: "not named"}, pay table: " +
+                vision.payTable.joinToString { "${it.hand}=${it.pays}" }.ifEmpty { "not read" })
 
             val recognizedCards = vision.cards.mapIndexed { index, visionCard ->
                 RecognizedCard(

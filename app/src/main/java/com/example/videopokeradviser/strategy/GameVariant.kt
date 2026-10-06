@@ -14,7 +14,10 @@ enum class Game(val displayName: String) {
     BONUS_POKER_DELUXE("Bonus Poker Deluxe"),
     DOUBLE_BONUS("Double Bonus"),
     DOUBLE_DOUBLE_BONUS("Double Double Bonus"),
-    TRIPLE_DOUBLE_BONUS("Triple Double Bonus")
+    TRIPLE_DOUBLE_BONUS("Triple Double Bonus"),
+
+    /** A pay table read off a machine that fits none of the games above; it has no presets. */
+    CUSTOM("Unlisted game")
 }
 
 /** Works out which [Game] the vision model read off the screen. */
@@ -42,6 +45,7 @@ object GameVariant {
     fun fromLabel(label: String?): Game? {
         if (label.isNullOrBlank()) return null
         val words = label.lowercase().replace(Regex("[^a-z]+"), " ").trim()
+            .replace(Regex("\\bdbl\\b"), "double") // machines abbreviate: "10/7 DBL BONUS"
         if (UNSUPPORTED_WORDS.any { words.contains(it) }) return null
         return GAME_PHRASES.firstOrNull { words.contains(it.first) }?.second
     }

@@ -405,8 +405,8 @@ class CameraFragment : Fragment() {
 
         val resultsFragment = ResultsFragment.newInstanceFromRecognition(
             recognizedCards,
-            cardRecognitionService.lastDetectedPaytable,
-            cardRecognitionService.lastDetectedGameVariant
+            cardRecognitionService.lastDetectedPayTable,
+            cardRecognitionService.lastDetectedGameName
         )
         parentFragmentManager.beginTransaction()
             .replace(R.id.fragment_container, resultsFragment)

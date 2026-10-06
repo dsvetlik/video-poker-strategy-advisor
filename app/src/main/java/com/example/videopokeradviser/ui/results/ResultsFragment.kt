@@ -130,26 +130,27 @@ class ResultsFragment : Fragment() {
     }
 
     /**
-     * Shows the game and pay table and applies the pay table. Both come from what was read
-     * off the machine unless the user has chosen them, which always wins.
+     * Shows the game and pay table and applies the pay table. The user's own choice wins;
+     * otherwise the pay table read off the machine decides, and the game's name is only a
+     * fallback for when the table could not be read.
      */
     private fun displayMachineInfo() {
-        val detectedGame = arguments?.getString(ARG_GAME)
-        val detectedLabel = arguments?.getString(ARG_PAYTABLE)
+        val gameName = arguments?.getString(ARG_GAME)
         val chosenTable = arguments?.getString(ARG_CHOSEN_TABLE)?.let { PayoutTable.findPreset(it) }
+        val reading = PayTableReader.read(detectedPayRows())
+        val readTable = (reading as? PayTableReading.Readable)?.table
+        val namedGame = GameVariant.fromLabel(gameName)
 
-        // The model sometimes names the game only inside the pay table label.
-        val gameLabel = detectedGame ?: detectedLabel?.takeIf { GameVariant.fromLabel(it) != null }
-        val game = GameVariant.fromLabel(gameLabel)
+        unsupportedGame = when {
+            chosenTable != null -> null
+            reading is PayTableReading.Unsupported -> gameName ?: "This game"
+            readTable == null && gameName != null && namedGame == null -> gameName
+            else -> null
+        }
 
-        // Use the pay table read off the machine when it matches a known preset; otherwise
-        // assume the game's usual one and say so, since the wrong table gives the wrong advice.
-        val detectedTable = game?.let { PayoutTable.fromDetectedLabel(detectedLabel, it) }
-        val table = chosenTable ?: detectedTable ?: PayoutTable.defaultFor(game ?: Game.JACKS_OR_BETTER)
+        val table = chosenTable ?: readTable ?: PayoutTable.defaultFor(namedGame ?: Game.JACKS_OR_BETTER)
         strategyEngine.setPayoutTable(table)
-        android.util.Log.d("ResultsFragment", "Playing by pay table: ${table.name}")
-
-        unsupportedGame = gameLabel.takeIf { chosenTable == null && game == null }
+        android.util.Log.d("ResultsFragment", "Playing by pay table: $table")
 
         val payouts = "${table.fullHouse}/${table.flush}"
         val tableReturn = table.getExpectedReturn()
@@ -157,31 +158,40 @@ class ResultsFragment : Fragment() {
             .orEmpty()
 
         binding.gameText.text = when {
-            chosenTable != null -> chosenTable.game.displayName
-            game != null -> game.displayName
-            else -> gameLabel ?: "Game not detected"
+            unsupportedGame != null -> gameName ?: "Unsupported game"
+            chosenTable != null || readTable != null ->
+                if (table.game == Game.CUSTOM) gameName ?: table.game.displayName else table.game.displayName
+            else -> namedGame?.displayName ?: "Game not detected"
         }
         val paytableLine = when {
             chosenTable != null -> "Pay table $payouts$tableReturn · set by you"
-            unsupportedGame != null -> detectedLabel?.let { "Pay table read as \"$it\"" }
-            detectedTable != null -> "Pay table $payouts$tableReturn"
-            // A label with no payouts in it is just the game's name again.
-            detectedLabel != null && detectedLabel.any { it.isDigit() } ->
-                "Pay table read as \"$detectedLabel\", which I don't know. Assuming $payouts$tableReturn"
+            unsupportedGame != null -> null
+            // Read in full but not a table with a computed return: the advice is still exact.
+            readTable != null && tableReturn.isEmpty() ->
+                "Pay table $payouts, read off the machine · not a standard table"
+            readTable != null -> "Pay table $payouts$tableReturn"
+            reading is PayTableReading.Incomplete ->
+                "Pay table only partly readable. Assuming $payouts$tableReturn"
             else -> "Pay table not readable. Assuming $payouts$tableReturn"
         }
         binding.paytableText.text = paytableLine
         binding.paytableText.visibility = if (paytableLine != null) View.VISIBLE else View.GONE
 
         val warning = when {
-            chosenTable != null -> null
+            chosenTable != null || readTable != null -> null
             unsupportedGame != null -> "This game is not supported yet, so there is no hold advice."
-            gameLabel == null ->
+            namedGame == null ->
                 "Assuming ${Game.JACKS_OR_BETTER.displayName}. The advice is wrong in places for other games."
             else -> null
         }
         binding.gameWarningText.text = warning
         binding.gameWarningText.visibility = if (warning != null) View.VISIBLE else View.GONE
+    }
+
+    private fun detectedPayRows(): List<PayRow> {
+        val hands = arguments?.getStringArray(ARG_PAY_HANDS) ?: return emptyList()
+        val pays = arguments?.getDoubleArray(ARG_PAY_VALUES) ?: return emptyList()
+        return hands.zip(pays.asIterable()) { hand, value -> PayRow(hand, value) }
     }
 
     /** Lets the user say which machine this is; the hold is recalculated for their choice. */
@@ -328,7 +338,8 @@ class ResultsFragment : Fragment() {
     companion object {
         private const val ARG_CARDS = "display_cards"
         private const val ARG_CONFIDENCES = "card_confidences"
-        private const val ARG_PAYTABLE = "detected_paytable"
+        private const val ARG_PAY_HANDS = "detected_pay_hands"
+        private const val ARG_PAY_VALUES = "detected_pay_values"
         private const val ARG_GAME = "detected_game"
         private const val ARG_CHOSEN_TABLE = "chosen_paytable"
 
@@ -338,14 +349,15 @@ class ResultsFragment : Fragment() {
         /** Cards that could not be read are passed as null and entered by hand. */
         fun newInstanceFromRecognition(
             recognizedCards: List<CardRecognitionService.RecognizedCard>,
-            detectedPaytable: String? = null,
+            detectedPayTable: List<PayRow> = emptyList(),
             detectedGame: String? = null
         ): ResultsFragment {
             val fragment = ResultsFragment()
             fragment.arguments = Bundle().apply {
                 putParcelableArrayList(ARG_CARDS, ArrayList(recognizedCards.map { it.card }))
                 putFloatArray(ARG_CONFIDENCES, recognizedCards.map { it.confidence }.toFloatArray())
-                detectedPaytable?.let { putString(ARG_PAYTABLE, it) }
+                putStringArray(ARG_PAY_HANDS, detectedPayTable.map { it.hand }.toTypedArray())
+                putDoubleArray(ARG_PAY_VALUES, detectedPayTable.map { it.pays }.toDoubleArray())
                 detectedGame?.let { putString(ARG_GAME, it) }
             }
             return fragment

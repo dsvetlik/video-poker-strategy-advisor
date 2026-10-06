@@ -2,6 +2,7 @@ package com.example.videopokeradviser.recognition
 
 import com.example.videopokeradviser.model.Rank
 import com.example.videopokeradviser.model.Suit
+import com.example.videopokeradviser.strategy.PayRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -13,8 +14,10 @@ import org.junit.Test
  */
 class ClaudeVisionResponseParserTest {
 
-    private fun reply(cards: String, paytable: String = "\"9/6 Jacks or Better\"") =
-        """{"cards":[$cards],"paytable":$paytable,"game_variant":"Jacks or Better"}"""
+    private val payTable = """[{"hand":"full_house","pays":9},{"hand":"flush","pays":1.5}]"""
+
+    private fun reply(cards: String, payTable: String = this.payTable) =
+        """{"cards":[$cards],"game_name":"Jacks or Better","pay_table":$payTable}"""
 
     private val fullHand = """
         {"rank":"2","suit":"diamonds","certain":true},
@@ -34,8 +37,8 @@ class ClaudeVisionResponseParserTest {
         assertEquals(5, vision.cards.size)
         assertEquals("2♦8♠4♣4♦3♣", vision.cards.joinToString("") { it.card.toString() })
         assertTrue(vision.cards.all { it.certain })
-        assertEquals("9/6 Jacks or Better", vision.paytable)
-        assertEquals("Jacks or Better", vision.gameVariant)
+        assertEquals("Jacks or Better", vision.gameName)
+        assertEquals(listOf(PayRow("full_house", 9.0), PayRow("flush", 1.5)), vision.payTable)
     }
 
     @Test
@@ -87,10 +90,18 @@ class ClaudeVisionResponseParserTest {
     }
 
     @Test
-    fun `accepts a null pay table`() {
-        val vision = ClaudeVisionRecognizer.parseResponse(reply(fullHand, paytable = "null")).getOrThrow()
+    fun `a pay table that was not read does not fail the scan`() {
+        val empty = ClaudeVisionRecognizer.parseResponse(reply(fullHand, payTable = "[]")).getOrThrow()
+        val absent = ClaudeVisionRecognizer.parseResponse("""{"cards":[$fullHand]}""").getOrThrow()
+        val vision = ClaudeVisionRecognizer.parseResponse(
+            reply(fullHand, payTable = """[{"hand":"flush"},{"hand":"straight","pays":4}]""")
+        ).getOrThrow()
 
-        assertNull(vision.paytable)
+        assertTrue(empty.payTable.isEmpty())
+        assertTrue(absent.payTable.isEmpty())
+        assertNull(absent.gameName)
+        // A row without its payout is dropped; the reader then sees the table as incomplete.
+        assertEquals(listOf(PayRow("straight", 4.0)), vision.payTable)
         assertEquals(5, vision.cards.size)
     }
 
@@ -145,7 +156,7 @@ class ClaudeVisionResponseParserTest {
 
     @Test
     fun `fails when the cards list is absent`() {
-        val result = ClaudeVisionRecognizer.parseResponse("""{"paytable":null,"game_variant":null}""")
+        val result = ClaudeVisionRecognizer.parseResponse("""{"game_name":null,"pay_table":[]}""")
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull()!!.message!!.contains("cards"))

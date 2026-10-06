@@ -66,12 +66,10 @@ Bonus 98.9808%).
 Still open:
 - **Deuces Wild and Joker Poker.** Wild cards need their own scorer and categories (and
   Joker a 53-card deck); the pay tables also vary in more rows than full house / flush.
-- **Unmeasured: does the model name bonus games correctly?** The prompt was left alone.
-  A machine read as plain "Jacks or Better" when it is Bonus Poker gets Jacks or Better
-  advice with no warning. Needs real captures of bonus machines.
-- **Pay tables are matched by full house / flush only.** Enough for the presets, but e.g.
-  9/6/4 Double Bonus (straight pays 4) would be taken for 9/6/5. Reading the full pay table
-  from the photo would fix this and unlock arbitrary tables.
+- ~~Does the model name bonus games correctly?~~ Measured: it did not (52 of 60 runs wrong
+  on bonus machines). Fixed by reading the pay table rows; see the recognition section.
+- ~~Pay tables are matched by full house / flush only.~~ The whole table is read now, so
+  9/6/4 Double Bonus is played as itself.
 - **The model may not report the pay table numbers.** On a Double Double Bonus capture
   (vegasslotsonline.com, 9/6 clearly legible) the pay table label came back as just
   "Double Double Bonus", with no full house / flush figures, so the app fell back to the
@@ -96,7 +94,31 @@ formula for unknown tables. The figures are now computed exactly (best of 32 hol
 6/5 94.9961%. Unknown tables return null. These figures were display-only; hold advice
 always came from the payouts themselves and was not affected.
 
-### P0 — Spades and clubs get confused, with full confidence
+### Recognition: model and pay table reading changed (Oct 2026, branch `recognition-accuracy`)
+
+Both recognition problems below were measured with `tools/recognition_eval.py` on 23
+captures and turned out to be mostly model strength. The app now uses `claude-sonnet-5-5`
+and reads the pay table row by row; `PayTableReader` builds the table from the rows, so the
+game no longer depends on a name on screen. Figures and the full reasoning are in CLAUDE.md.
+
+| | Hands wrong | Machine wrong, bonus games |
+|---|---|---|
+| before (Haiku, name + label) | 17/115 | 52/60 |
+| now (Sonnet, rows) | 0/69 | 3/36 |
+
+Still open here:
+- **The evaluation set is small and mostly laptop screens** (11 distinct hands, two photos
+  of a real IGT machine). Casino testing is planned; pull those captures off the phone
+  (`/sdcard/Android/media/com.example.videopokeradviser/`), resize as the script's docstring
+  says, label them in `tools/eval_labels.json`, and rerun `--variant app`.
+- **Not yet run end to end on the phone** with the new model: the build is installed, but
+  only the script has exercised the new prompt.
+- **Cost and speed.** About five times Haiku per scan (estimated ~1.5 cents; pricing not
+  checked) and latency not measured.
+- A game name that marks a different game on a standard-looking table (Ultimate X style
+  multipliers) is not caught: the table reads as Jacks or Better and is played as such.
+
+### P0 — Spades and clubs get confused, with full confidence (addressed above)
 
 At photo resolution the two black suits differ mainly in the stem. On an otherwise good
 landscape photo, one run in three read `3♠` as `3♣`, at `certain: true` — so no Fix button.
@@ -208,11 +230,12 @@ Do not evaluate a prompt or model change by eye on one photo. The failure modes 
 probabilistic — the black-suit error showed up once in three runs on the same image. Run the
 same input several times and compare, and prefer images with known ground truth.
 
-A capture reads for about $0.003, so a few hundred calls costs under a dollar.
+A capture reads for an estimated 1.5 cents on Sonnet (a third of a cent on Haiku), so a
+full 23-capture, 3-run pass is about a dollar.
 
 ### Testing
 
-`./gradlew test` — 60 unit tests, all passing. They cover JSON mapping, uncertainty handling,
+`./gradlew test` — 63 unit tests, all passing. They cover JSON mapping, uncertainty handling,
 malformed replies, pay table matching, and strategy correctness. Nothing exercises the live
 API; that is deliberate, since it would cost money and need a key, but it means **the network
 path has no automated coverage**. The fixture `cards.jpg` plus the gallery flow is the

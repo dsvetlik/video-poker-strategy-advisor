@@ -1,0 +1,316 @@
+{
+ "tables": {
+  "JOB_9_6": {
+   "game": "JACKS_OR_BETTER",
+   "pays": {
+    "straight_flush": 50,
+    "four_of_a_kind": 25,
+    "full_house": 9,
+    "flush": 6,
+    "straight": 4,
+    "three_of_a_kind": 3,
+    "two_pair": 2,
+    "jacks_or_better": 1
+   }
+  },
+  "BONUS_8_5": {
+   "game": "BONUS_POKER",
+   "pays": {
+    "straight_flush": 50,
+    "four_aces": 80,
+    "four_2s_3s_4s": 40,
+    "four_5s_to_kings": 25,
+    "full_house": 8,
+    "flush": 5,
+    "straight": 4,
+    "three_of_a_kind": 3,
+    "two_pair": 2,
+    "jacks_or_better": 1
+   }
+  },
+  "DB_9_7": {
+   "game": "DOUBLE_BONUS",
+   "pays": {
+    "straight_flush": 50,
+    "four_aces": 160,
+    "four_2s_3s_4s": 80,
+    "four_5s_to_kings": 50,
+    "full_house": 9,
+    "flush": 7,
+    "straight": 5,
+    "three_of_a_kind": 3,
+    "two_pair": 1,
+    "jacks_or_better": 1
+   }
+  },
+  "DB_10_7": {
+   "game": "DOUBLE_BONUS",
+   "pays": {
+    "straight_flush": 50,
+    "four_aces": 160,
+    "four_2s_3s_4s": 80,
+    "four_5s_to_kings": 50,
+    "full_house": 10,
+    "flush": 7,
+    "straight": 5,
+    "three_of_a_kind": 3,
+    "two_pair": 1,
+    "jacks_or_better": 1
+   }
+  },
+  "DDB_9_6": {
+   "game": "DOUBLE_DOUBLE_BONUS",
+   "pays": {
+    "straight_flush": 50,
+    "kicker_bonus_four_aces": 400,
+    "kicker_bonus_four_2s_3s_4s": 160,
+    "four_aces": 160,
+    "four_2s_3s_4s": 80,
+    "four_5s_to_kings": 50,
+    "full_house": 9,
+    "flush": 6,
+    "straight": 4,
+    "three_of_a_kind": 3,
+    "two_pair": 1,
+    "jacks_or_better": 1
+   }
+  },
+  "SUPER_DB": {
+   "game": null,
+   "other": true,
+   "pays": {}
+  }
+ },
+ "captures": {
+  "2026-10-03-13-13-44-237": {
+   "cards": [
+    "7C",
+    "AS",
+    "JD",
+    "3C",
+    "8C"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-13-32-20-523": {
+   "cards": [
+    "7C",
+    "AS",
+    "JD",
+    "3C",
+    "8C"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-13-48-44-851": {
+   "cards": [
+    "7C",
+    "AS",
+    "JD",
+    "3C",
+    "8C"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-13-49-13-523": {
+   "cards": [
+    "7C",
+    "AS",
+    "JD",
+    "3C",
+    "8C"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-14-26-47-496": {
+   "cards": [
+    "AD",
+    "10S",
+    "KD",
+    "5H",
+    "7S"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-14-30-42-741": {
+   "cards": [
+    "3H",
+    "3D",
+    "AH",
+    "6D",
+    "7D"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-14-31-12-152": {
+   "cards": [
+    "3C",
+    "JC",
+    "7C",
+    "KH",
+    "QH"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-14-35-25-359": {
+   "cards": [
+    "3C",
+    "JC",
+    "7C",
+    "KH",
+    "QH"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-14-53-31-967": {
+   "cards": [
+    "3C",
+    "JC",
+    "7C",
+    "KH",
+    "QH"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-03-15-12-32-511": {
+   "cards": [
+    "JD",
+    "8C",
+    "6C",
+    "QD",
+    "10S"
+   ],
+   "table": "DB_9_7"
+  },
+  "2026-10-03-15-12-50-883": {
+   "cards": [
+    "JD",
+    "8C",
+    "6C",
+    "QD",
+    "10S"
+   ],
+   "table": "DB_9_7"
+  },
+  "2026-10-03-15-13-09-609": {
+   "cards": [
+    "JD",
+    "8C",
+    "6C",
+    "QD",
+    "10S"
+   ],
+   "table": "DB_9_7"
+  },
+  "2026-10-03-15-14-18-474": {
+   "cards": [
+    "3S",
+    "9H",
+    "6C",
+    "3C",
+    "7S"
+   ],
+   "table": "BONUS_8_5"
+  },
+  "2026-10-03-15-19-11-183": {
+   "cards": [
+    "2D",
+    "JS",
+    "6S",
+    "8D",
+    "JC"
+   ],
+   "table": "DDB_9_6"
+  },
+  "2026-10-03-15-23-35-736": {
+   "cards": [
+    "2D",
+    "JS",
+    "6S",
+    "8D",
+    "JC"
+   ],
+   "table": "DDB_9_6"
+  },
+  "2026-10-03-15-23-50-199": {
+   "cards": [
+    "2D",
+    "JS",
+    "6S",
+    "8D",
+    "JC"
+   ],
+   "table": "DDB_9_6"
+  },
+  "2026-10-03-15-30-08-910": {
+   "cards": [
+    "KS",
+    "JH",
+    "6D",
+    "QH",
+    "AC"
+   ],
+   "table": "DB_10_7"
+  },
+  "2026-10-03-15-31-01-400": {
+   "cards": [
+    "KS",
+    "JH",
+    "6D",
+    "QH",
+    "AC"
+   ],
+   "table": "DB_10_7"
+  },
+  "2026-10-05-21-38-21-525": {
+   "cards": [
+    "9H",
+    "3H",
+    "4S",
+    "6S",
+    "2S"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-05-21-40-11-766": {
+   "cards": [
+    "8H",
+    "3C",
+    "JC",
+    "4D",
+    "10H"
+   ],
+   "table": "JOB_9_6"
+  },
+  "2026-10-05-21-43-36-538": {
+   "cards": [
+    "8H",
+    "2S",
+    "3S",
+    "8S",
+    "10D"
+   ],
+   "table": "SUPER_DB"
+  },
+  "2026-10-05-21-53-14-372": {
+   "cards": [
+    "KS",
+    "10C",
+    "10H",
+    "KD",
+    "3H"
+   ],
+   "table": "DB_10_7"
+  },
+  "2026-10-05-21-53-41-675": {
+   "cards": [
+    "KS",
+    "10C",
+    "10H",
+    "KD",
+    "3H"
+   ],
+   "table": "DB_10_7"
+  }
+ }
+}

@@ -183,26 +183,8 @@ data class PayoutTable(
         fun defaultFor(game: Game): PayoutTable = when (game) {
             // 10/6 exists but is rare; 9/6 is what a Double Double Bonus machine usually is.
             Game.DOUBLE_DOUBLE_BONUS -> DOUBLE_DOUBLE_BONUS_9_6
+            Game.CUSTOM -> FULL_PAY_9_6
             else -> getAllPresets().first { it.game == game }
-        }
-
-        /**
-         * Matches a pay table the vision model read off the screen, e.g.
-         * "9/6 Jacks or Better", to one of [game]'s presets by its full house / flush payouts.
-         *
-         * Returns null when the label is missing or doesn't match a known preset,
-         * so the caller keeps its current table rather than guessing.
-         */
-        fun fromDetectedLabel(label: String?, game: Game = Game.JACKS_OR_BETTER): PayoutTable? {
-            if (label.isNullOrBlank()) return null
-
-            val payouts = Regex("""(\d{1,2})\s*/\s*(\d{1,2})""").find(label) ?: return null
-            val fullHouse = payouts.groupValues[1].toIntOrNull() ?: return null
-            val flush = payouts.groupValues[2].toIntOrNull() ?: return null
-
-            return getAllPresets().find {
-                it.game == game && it.fullHouse == fullHouse && it.flush == flush
-            }
         }
     }
 }
