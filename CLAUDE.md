@@ -223,16 +223,11 @@ ADB path: `~/Library/Android/sdk/platform-tools/adb`
 adb logcat -d | grep "CardRecognitionService\|ClaudeVisionRecognizer"
 adb logcat -c                                   # clear before a test run
 
-# Push a test image into the gallery
-adb push cards.jpg /sdcard/Pictures/
+# Push a test image into the gallery (e.g. one from eval_captures/)
+adb push screen.jpg /sdcard/Pictures/
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE \
-  -d file:///sdcard/Pictures/cards.jpg
+  -d file:///sdcard/Pictures/screen.jpg
 ```
-
-### Test fixture
-
-`cards.jpg` in the repo root is a 9/6 Jacks or Better screen showing **2♦ 8♠ 4♣ 4♦ 3♣**.
-Correct strategy: **hold the pair of 4s** (positions 3 and 4).
 
 ## Testing Approach
 
@@ -241,7 +236,8 @@ Correct strategy: **hold the pair of 4s** (positions 3 and 4).
 - `PayTableReaderTest` — pay table rows → game and table, including money payouts, unlisted
   tables, unsupported games and incomplete reads.
 - `StrategyEngineTest` — strategy correctness, independent of recognition.
-- End-to-end: push `cards.jpg`, pick it from the gallery, confirm the hand and the hold advice.
+- End-to-end: push a labeled capture from `eval_captures/` (or scan a screen), pick it
+  from the gallery, confirm the hand and the hold advice.
 - Failure path: photograph anything that is not a poker screen → retry screen → "Enter cards
   manually" → five "?" cards, filled in one after another.
 - `GameVariantTest` — detected game label → `Game`, and which labels are refused.
@@ -278,7 +274,7 @@ The debug APK is about 12 MB (it is not minified; most of it is dex).
   resize as `tools/recognition_eval.py` says, label them in `tools/eval_labels.json`, and
   rerun `--variant app`. Latency per scan has not been measured.
 - **The network path has no automated tests** - deliberately, since they would cost money
-  and need a key. `cards.jpg` through the gallery flow is the manual check.
+  and need a key. A capture through the gallery flow is the manual check.
 - `targetSdk` is 34 while `compileSdk` is 36, deliberately: raising it brings Android 15
   edge-to-edge enforcement, which needs UI work.
 - `CardRecognitionService` takes a `context` it no longer uses.

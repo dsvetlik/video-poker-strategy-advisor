@@ -124,9 +124,8 @@ Built with Kotlin, XML Views with Material 3, CameraX, OkHttp and kotlinx-serial
 ```
 
 The unit tests cover response parsing, pay table and game detection, and strategy
-correctness. Nothing in the test suite calls the live API. For an end-to-end check,
-`cards.jpg` in the repo root is a 9/6 Jacks or Better screen showing 2♦ 8♠ 4♣ 4♦ 3♣; the
-correct play is to hold the pair of fours.
+correctness. Nothing in the test suite calls the live API; for an end-to-end check, scan a
+video poker screen (a free online game on a laptop works) and confirm the hand and the hold.
 
 `CLAUDE.md` has the architecture notes, the reasoning behind them, and the known issues.
 
