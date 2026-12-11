@@ -4,6 +4,11 @@ An Android app that reads a video poker hand from a photo and tells you which ca
 Photograph the machine's screen; the app identifies the five dealt cards, the game and the
 pay table, and recommends the hold with the highest expected value.
 
+> **Disclaimer.** For entertainment and education only; this is not gambling advice. Card
+> recognition and recommendations can be wrong, and video poker has a house edge even with
+> perfect play. You use this app at your own risk, and the authors accept no liability for
+> any losses. Check that gambling and electronic devices are allowed where you play.
+
 ## What it does
 
 1. **Capture.** Take a photo of the screen, or pick one from the gallery.
@@ -133,7 +138,7 @@ correct play is to hold the pair of fours.
 
 ## License
 
-No license has been chosen yet.
+MIT - see [LICENSE](LICENSE). The software is provided as is, without warranty of any kind.
 
 ## Acknowledgments
 
