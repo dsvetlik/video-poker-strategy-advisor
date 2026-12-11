@@ -125,18 +125,10 @@ correct play is to hold the pair of fours.
 
 `CLAUDE.md` has the architecture notes, the reasoning behind them, and the known issues.
 
-## History
-
-Earlier versions recognised cards with OpenCV region detection, template matching and
-Tesseract OCR, and never got past 30 to 40% accuracy. That stack was replaced by the vision
-API in October 2026, and the strategy lookup table was replaced by exact expected value.
-The old code is in the git history.
-
 ## Known limitations
 
 - Wild card games (Deuces Wild, Joker Poker) are not supported.
 - Recognition needs connectivity.
-- Spades and clubs are occasionally confused at full confidence.
 - The API key is embedded in the build.
 
 ## License

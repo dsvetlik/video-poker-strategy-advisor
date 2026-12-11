@@ -10,15 +10,9 @@ the five dealt cards and applies Wizard of Odds optimal strategy.
 
 ## Project Status
 
-- **Strategy engine: complete.** Plays by exact expected value, enumerating all 32 holds
-  against every possible draw (~63 ms). Replaced the Wizard of Odds *simple* strategy lookup
-  tables (99.46%), which were also hard-coded for 9/6 and so could not follow the pay table
-  the app detects.
-- **Card recognition: rewritten (Oct 2026) to use the Claude vision API.** This replaced the
-  template-matching + Tesseract OCR stack, which never exceeded ~30-40% accuracy.
-- **UI: complete, restyled Oct 2026.** Camera capture, gallery import, results with the hold
-  shown on the cards, per-card correction in a bottom sheet. Material 3 on XML Views with a
-  fixed dark palette (`values/colors.xml`, `values/themes.xml`).
+Working, and tested in a casino (Dec 2026). Strategy plays by exact expected value;
+recognition is one Claude vision API call; the UI is Material 3 on XML Views with a fixed
+dark palette (`values/colors.xml`, `values/themes.xml`).
 
 ## Architecture
 
@@ -38,11 +32,10 @@ goes to the model.
 
 ### Why the vision API
 
-The old approach fought a losing battle: document-trained OCR (Tesseract, ML Kit) can't read
-digital video poker fonts, and OpenCV normalized cross-correlation on card images
-overgeneralized badly — different cards matched the same template at 80%+ confidence, and
-normalizing template sizes made it worse by destroying the distinguishing features. A vision
-model reads any machine's screen with no templates and no per-machine training.
+Earlier versions used OpenCV region detection, template matching and Tesseract OCR, and never
+passed 30-40% accuracy: document-trained OCR can't read video poker fonts, and the region
+detector fed it pay tables and banner ads as cards. Don't reintroduce local recognition
+without measuring it against `tools/recognition_eval.py`.
 
 Recognition sends the **full frame**, not the crops — the model benefits from the surrounding
 context (which cards are the dealt hand vs. the pay table), and it reads the pay table too.
@@ -63,23 +56,6 @@ context (which cards are the dealt hand vs. the pay table), and it reads the pay
 
 The recognition layer only has to produce `List<Card>`; everything downstream is decoupled
 behind that.
-
-### Why OpenCV was removed (Oct 2026)
-
-Earlier versions of this file claimed OpenCV card detection was "100% accurate". **That was
-wrong.** Measured against the 33 real captures in `latest_device_debug/` and
-`latest_debug_cards/`, **13 of 33 (~39%)** crop sets were bad: the detector returned the pay
-table strip as "card 0" (aspect ratio 3.7), picked up 99x145 fragments of banner ads, and
-missed the fifth card entirely.
-
-This very likely contributed to the old template-matching failure — it was being fed the pay
-table and advertisements as if they were cards, which would produce exactly the
-"different cards matching the same template" behaviour that was blamed on the matching
-algorithm.
-
-Once recognition moved to the full frame, the crops had no job left except thumbnails on the
-correction screen, which were wrong 39% of the time. Removing OpenCV took the APK from
-**64.3 MB to 7.4 MB**.
 
 ### Photos must be upright before they are sent
 
@@ -294,9 +270,6 @@ The debug APK is about 12 MB (it is not minified; most of it is dex).
 
 - **Recognition requires connectivity.** Casino cell signal can be poor; the manual-entry
   fallback covers it, but an offline path would need a different approach.
-- `latest_device_debug*/` and `latest_debug_cards/` hold 286 real casino card crops from
-  July 2025. They are single-card crops, not full screens, so they cannot exercise the
-  current full-frame pipeline directly — kept as reference material.
 - **Ultimate X style machines are not caught.** Multipliers on a standard-looking table
   read as that table (e.g. Jacks or Better) and are played as such.
 - **Wild card games** (Deuces Wild, Joker Poker) are unsupported; see "Supported games".
@@ -325,4 +298,3 @@ errors are probabilistic, so run each capture several times.
 
 - Always build after making changes.
 - Keep this file updated with major changes.
-- Check off finished tasks in VIDEO_POKER_IMPLEMENTATION_PLAN.md.
