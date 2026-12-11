@@ -120,16 +120,21 @@ Measured Oct 2026 on 23 captures (11 distinct hands, six machines, mostly laptop
 |---|---|---|
 | Haiku, old prompt (game name + "9/6" label), 5 runs | 17/115 | 52/60 |
 | Haiku, pay table read row by row, 3 runs | 10/69 | 22/36 |
-| **Sonnet, pay table read row by row** (shipped), 3 runs | 0/69 | 3/36 |
+| Sonnet 5.5, pay table read row by row, 3 runs | 0/69 | 3/36 |
+| **Haiku 5.5, pay table read row by row** (shipped), 3 runs | 0/69 | 0/36 |
+
+"Haiku" without a version below means Haiku 4.5.
 
 Every card error was a spade read as a club at `certain: true`; no rank was ever wrong.
 Prompt wording did not fix that on Haiku (describing the two shapes: no change; asking for
-the symbol's shape before the suit: worse), so the model was changed instead. Haiku also
+the symbol's shape before the suit: worse), so the model was changed instead - first to
+Sonnet 5.5, then to Haiku 5.5 the day it came out (7 Oct 2026), which did better still. Haiku also
 misreads small pay table numbers (160 as 150, a flush of 7 as 5). Plain Jacks or Better was
 right in every run with either model.
 
 Sonnet's three misses were one row dropped from a Double Double Bonus table, which
-`PayTableReader` now reports as incomplete rather than guessing. The set is small and has
+`PayTableReader` now reports as incomplete rather than guessing. Haiku 5.5 read that row
+every time. The set is small and has
 few real casino screens - add captures and labels as they come in, and rerun before
 changing the prompt or `MODEL`.
 
@@ -202,9 +207,9 @@ It reaches the app as `BuildConfig.ANTHROPIC_API_KEY`. **The key is recoverable 
 APK** — fine for personal use, but do not distribute builds. Without it the app fails fast
 with "API key not configured" and falls back to manual card entry.
 
-Model is `claude-sonnet-5-5` (`MODEL` in `ClaudeVisionRecognizer`), about 3,500 input and
-300 output tokens per scan - roughly five times what Haiku cost. It was chosen by
-measurement; see "Recognition accuracy is measured" above before changing it.
+Model is `claude-haiku-5-5` (`MODEL` in `ClaudeVisionRecognizer`), about 3,500 input and
+750 output tokens per scan - under a tenth of a cent at launch pricing ($0.10 / $0.50 per
+million tokens), against about a cent for Sonnet 5.5. It was chosen by measurement; see "Recognition accuracy is measured" above before changing it.
 
 ## Development Commands
 

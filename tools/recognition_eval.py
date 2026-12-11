@@ -170,7 +170,7 @@ def rows_expected(table):
     return {"other": True} if table.get("other") else dict(table["pays"])
 
 
-def rows_variant(prompt, cards_property=CARDS_PROPERTY, model="claude-haiku-4-5"):
+def rows_variant(prompt, cards_property=CARDS_PROPERTY, model="claude-haiku-5-5"):
     return {
         "model": model,
         "system": "You read casino video poker screens: the five dealt cards and the pay table.",
@@ -195,8 +195,9 @@ def rows_variant(prompt, cards_property=CARDS_PROPERTY, model="claude-haiku-4-5"
 # no difference to spade->club errors (12/345 against 13/345), and asking for the symbol's
 # shape before the suit made them worse (18/345).
 VARIANTS = {
-    "app": rows_variant(CARDS_PROMPT, model="claude-sonnet-5-5"),
-    "app_haiku": rows_variant(CARDS_PROMPT),
+    "app": rows_variant(CARDS_PROMPT, model="claude-haiku-5-5"),
+    "app_sonnet_5_5": rows_variant(CARDS_PROMPT, model="claude-sonnet-5-5"),
+    "app_haiku_4_5": rows_variant(CARDS_PROMPT, model="claude-haiku-4-5"),
     "old_app": BASELINE,
 }
 
@@ -214,7 +215,7 @@ def call(variant, image_path, key):
         image = base64.b64encode(f.read()).decode()
     body = {
         "model": variant["model"],
-        "max_tokens": variant.get("max_tokens", 1024),
+        "max_tokens": variant.get("max_tokens", 4096),  # as in the app; thinking counts against it
         "system": variant["system"],
         "messages": [{
             "role": "user",
@@ -234,17 +235,27 @@ def call(variant, image_path, key):
         try:
             with urllib.request.urlopen(request, timeout=90) as response:
                 payload = json.load(response)
-            text = next(b["text"] for b in payload["content"] if b["type"] == "text")
-            return json.loads(text), payload.get("usage", {})
         except urllib.error.HTTPError as e:
             detail = e.read().decode()[:300]
             if e.code not in (429, 500, 502, 503, 529) or attempt == 3:
                 return {"error": f"HTTP {e.code}: {detail}"}, {}
             time.sleep(3 * (attempt + 1))
-        except Exception as e:  # network trouble, or a reply that is not the JSON asked for
+            continue
+        except Exception as e:  # network trouble
             if attempt == 3:
                 return {"error": repr(e)}, {}
             time.sleep(2)
+            continue
+        # A reply the app could not use is a result, not something to retry: retrying here
+        # once hid replies cut off at max_tokens, which the app showed as failed scans.
+        usage = payload.get("usage", {})
+        if payload.get("stop_reason") == "max_tokens":
+            return {"error": "cut off at max_tokens"}, usage
+        try:
+            text = next(b["text"] for b in payload["content"] if b["type"] == "text")
+            return json.loads(text), usage
+        except Exception as e:
+            return {"error": f"unusable reply: {e!r}"}, usage
 
 
 def card_text(card):
@@ -282,6 +293,7 @@ def main():
         records.append({"capture": name, "run": run, "reply": reply})
         stats["input_tokens"] += usage.get("input_tokens", 0)
         stats["output_tokens"] += usage.get("output_tokens", 0)
+        stats["max_output_tokens"] = max(stats["max_output_tokens"], usage.get("output_tokens", 0))
         if args.show:
             print(name, json.dumps(reply))
         if "error" in reply:
@@ -340,7 +352,8 @@ def main():
     if stats["machines"]:
         print(f"  machine wrong {stats['machines_wrong']}/{stats['machines']}  ("
               + ", ".join(f"{t} {machine_wrong[t]}/{machine_seen[t]}" for t in sorted(machine_seen)) + ")")
-    print(f"  tokens in/out {stats['input_tokens']}/{stats['output_tokens']}")
+    print(f"  tokens in/out {stats['input_tokens']}/{stats['output_tokens']}"
+          f"  (largest reply {stats['max_output_tokens']})")
 
 
 if __name__ == "__main__":

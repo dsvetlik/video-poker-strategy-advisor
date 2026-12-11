@@ -97,24 +97,24 @@ always came from the payouts themselves and was not affected.
 ### Recognition: model and pay table reading changed (Oct 2026, branch `recognition-accuracy`)
 
 Both recognition problems below were measured with `tools/recognition_eval.py` on 23
-captures and turned out to be mostly model strength. The app now uses `claude-sonnet-5-5`
-and reads the pay table row by row; `PayTableReader` builds the table from the rows, so the
+captures and turned out to be mostly model strength. The app now uses `claude-haiku-5-5`
+(Sonnet 5.5 for two days before it came out) and reads the pay table row by row; `PayTableReader` builds the table from the rows, so the
 game no longer depends on a name on screen. Figures and the full reasoning are in CLAUDE.md.
 
 | | Hands wrong | Machine wrong, bonus games |
 |---|---|---|
 | before (Haiku, name + label) | 17/115 | 52/60 |
-| now (Sonnet, rows) | 0/69 | 3/36 |
+| Sonnet 5.5, rows | 0/69 | 3/36 |
+| now (Haiku 5.5, rows) | 0/69 | 0/36 |
 
 Still open here:
 - **The evaluation set is small and mostly laptop screens** (11 distinct hands, two photos
   of a real IGT machine). Casino testing is planned; pull those captures off the phone
   (`/sdcard/Android/media/com.example.videopokeradviser/`), resize as the script's docstring
   says, label them in `tools/eval_labels.json`, and rerun `--variant app`.
-- **Not yet run end to end on the phone** with the new model: the build is installed, but
-  only the script has exercised the new prompt.
-- **Cost and speed.** About five times Haiku per scan (estimated ~1.5 cents; pricing not
-  checked) and latency not measured.
+- Run end to end on the phone against a laptop screen with Sonnet 5.5 and several games:
+  worked well. Haiku 5.5 has only been through the script so far.
+- **Speed is not measured.** Cost is under a tenth of a cent per scan on Haiku 5.5.
 - A game name that marks a different game on a standard-looking table (Ultimate X style
   multipliers) is not caught: the table reads as Jacks or Better and is played as such.
 
@@ -230,8 +230,8 @@ Do not evaluate a prompt or model change by eye on one photo. The failure modes 
 probabilistic — the black-suit error showed up once in three runs on the same image. Run the
 same input several times and compare, and prefer images with known ground truth.
 
-A capture reads for an estimated 1.5 cents on Sonnet (a third of a cent on Haiku), so a
-full 23-capture, 3-run pass is about a dollar.
+A capture reads for under a tenth of a cent on Haiku 5.5 (about a cent on Sonnet 5.5), so a
+full 23-capture, 3-run pass costs about five cents.
 
 ### Testing
 

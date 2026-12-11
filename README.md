@@ -75,7 +75,7 @@ This is a personal-use app.
 
 ### Cost and privacy
 
-Each scan is one API call to `claude-sonnet-5-5`, an estimated 1 to 2 cents. The photo you take
+Each scan is one API call to `claude-haiku-5-5`, under a tenth of a cent. The photo you take
 is sent to the Anthropic API; nothing else leaves the device, and the app stores no history.
 
 ## Using it

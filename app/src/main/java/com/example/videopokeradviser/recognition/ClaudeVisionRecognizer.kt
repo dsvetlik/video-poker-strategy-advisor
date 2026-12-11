@@ -46,17 +46,25 @@ class ClaudeVisionRecognizer {
         private const val TAG = "ClaudeVisionRecognizer"
 
         /**
-         * Chosen by measurement (tools/recognition_eval.py, 23 captures x 3 runs). Haiku read
-         * a spade as a club on 13 of 345 cards, always at certain=true, and got the pay table
-         * of a bonus game wrong in 22 of 36 runs, misreading the small numbers. Sonnet made
-         * no card errors and 3 pay table errors, for about five times the cost per scan.
-         * Rewording the prompt did not close the gap. Measure before changing this.
+         * Chosen by measurement (tools/recognition_eval.py, 23 captures x 3 runs). Haiku 4.5
+         * read a spade as a club on 13 of 345 cards, always at certain=true, and got the pay
+         * table of a bonus game wrong in 22 of 36 runs, misreading the small numbers;
+         * rewording the prompt did not close the gap. Sonnet 5.5 made no card errors and 3
+         * pay table errors. Haiku 5.5 made none of either, at about a fourteenth of Sonnet's
+         * cost per scan. Measure before changing this.
          */
-        private const val MODEL = "claude-sonnet-5-5"
+        private const val MODEL = "claude-haiku-5-5"
 
         private const val API_URL = "https://api.anthropic.com/v1/messages"
         private const val ANTHROPIC_VERSION = "2023-06-01"
-        private const val MAX_TOKENS = 1024
+
+        /**
+         * Haiku 5.5 thinks before it answers, and the thinking counts against this limit: a
+         * reply is about 350 tokens but a scan used up to 1024 in total, which is where the
+         * limit used to be. Replies cut off there failed as "could not read the reply as
+         * JSON", most often on machines with long pay tables.
+         */
+        private const val MAX_TOKENS = 4096
 
         /** Long edge the API downscales to anyway - sending more is wasted upload. */
         private const val MAX_LONG_EDGE = 1568
@@ -299,6 +307,9 @@ class ClaudeVisionRecognizer {
     private fun extractText(payload: String): Result<String> {
         return try {
             val root = JSON.parseToJsonElement(payload).jsonObject
+            if (root["stop_reason"]?.jsonPrimitive?.content == "max_tokens") {
+                return Result.failure(RecognitionException("The reply was cut off - try again"))
+            }
             val text = root["content"]?.jsonArray
                 ?.firstOrNull { it.jsonObject["type"]?.jsonPrimitive?.content == "text" }
                 ?.jsonObject?.get("text")?.jsonPrimitive?.content
