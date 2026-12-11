@@ -5,8 +5,8 @@ Photograph the machine's screen; the app identifies the five dealt cards, the ga
 pay table, and recommends the hold with the highest expected value.
 
 > **Disclaimer.** For entertainment and education only; this is not gambling advice. Card
-> recognition and recommendations can be wrong, and video poker has a house edge even with
-> perfect play. You use this app at your own risk, and the authors accept no liability for
+> recognition and recommendations can be wrong, and most video poker machines keep a house
+> edge even with perfect play. You use this app at your own risk, and the authors accept no liability for
 > any losses. Check that gambling and electronic devices are allowed where you play.
 
 ## What it does
