@@ -297,9 +297,29 @@ The debug APK is about 12 MB (it is not minified; most of it is dex).
 - `latest_device_debug*/` and `latest_debug_cards/` hold 286 real casino card crops from
   July 2025. They are single-card crops, not full screens, so they cannot exercise the
   current full-frame pipeline directly — kept as reference material.
-- The results screen once displayed "Expected value: 1000.00 coins" for a three-of-a-kind
-  hold while its own alternatives listed 1.51 and 3.00 (see git history for `strategy.png`).
-  Unverified against the current code; worth checking.
+- **Ultimate X style machines are not caught.** Multipliers on a standard-looking table
+  read as that table (e.g. Jacks or Better) and are played as such.
+- **Wild card games** (Deuces Wild, Joker Poker) are unsupported; see "Supported games".
+- **The evaluation set is small and mostly laptop screens.** Captures taken on the phone are
+  under `/sdcard/Android/media/com.example.videopokeradviser/`: pull casino ones off,
+  resize as `tools/recognition_eval.py` says, label them in `tools/eval_labels.json`, and
+  rerun `--variant app`. Latency per scan has not been measured.
+- **The network path has no automated tests** - deliberately, since they would cost money
+  and need a key. `cards.jpg` through the gallery flow is the manual check.
+- `targetSdk` is 34 while `compileSdk` is 36, deliberately: raising it brings Android 15
+  edge-to-edge enforcement, which needs UI work.
+- `CardRecognitionService` takes a `context` it no longer uses.
+- The 13 MB Tesseract `eng.traineddata` is still in git history. Removing it needs a history
+  rewrite and force-push, which would break existing clones; it is public data, so it stays.
+
+### The failure mode to keep in mind
+
+The recurring danger is not the model being wrong but being **confidently wrong** -
+`certain: true` on a reversed hand, on a misread black suit. Confidence drives the review
+warning, so when it fails to fire, bad advice looks exactly like good advice. Treat any
+change to orientation, resolution, the prompt or the model as able to break that silently,
+and measure it with `tools/recognition_eval.py` rather than by eye on one photo - the
+errors are probabilistic, so run each capture several times.
 
 ## Development Best Practices
 

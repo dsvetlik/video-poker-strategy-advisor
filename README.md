@@ -123,8 +123,7 @@ correctness. Nothing in the test suite calls the live API. For an end-to-end che
 `cards.jpg` in the repo root is a 9/6 Jacks or Better screen showing 2♦ 8♠ 4♣ 4♦ 3♣; the
 correct play is to hold the pair of fours.
 
-`CLAUDE.md` has the architecture notes and the reasoning behind them. `HANDOFF.md` lists
-what is still open.
+`CLAUDE.md` has the architecture notes, the reasoning behind them, and the known issues.
 
 ## History
 
