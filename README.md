@@ -82,8 +82,8 @@ is sent to the Anthropic API; nothing else leaves the device, and the app stores
 
 - Fit the whole machine screen in the frame, including the pay table.
 - Landscape gives each card about twice the pixels, but portrait works too.
-- **Glance at the cards before trusting the advice.** The known weak spot is spades versus
-  clubs, which the model occasionally confuses without flagging it. Ranks have been reliable.
+- Glance at the cards before trusting the advice. A misread card is not always flagged;
+  tap it to fix it.
 - Casino signal can be poor. If a read fails, manual entry takes three taps per card.
 
 ## How the advice is computed
